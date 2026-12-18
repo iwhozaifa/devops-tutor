@@ -1,64 +1,14 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Trophy, Award } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { calculateLevel } from "@/lib/gamification";
+import { requirePageUser } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
+import { getLeaderboard } from "@/services/learnerService";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
 export default async function LeaderboardPage() {
-  const session = await auth();
-
-  if (!session?.user?.id) {
-    redirect("/login");
-  }
-
-  const currentUserId = session.user.id;
-
-  // Aggregate total XP per user, top 20
-  const xpByUser = await db.xpLedger.groupBy({
-    by: ["userId"],
-    _sum: { amount: true },
-    orderBy: { _sum: { amount: "desc" } },
-    take: 20,
-  });
-
-  const userIds = xpByUser.map((entry) => entry.userId);
-
-  // Fetch user details and badge counts in parallel
-  const [users, badgeCounts] = await Promise.all([
-    db.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, name: true, image: true },
-    }),
-    db.userBadge.groupBy({
-      by: ["userId"],
-      where: { userId: { in: userIds } },
-      _count: { id: true },
-    }),
-  ]);
-
-  const userMap = new Map(users.map((u) => [u.id, u]));
-  const badgeMap = new Map(
-    badgeCounts.map((b) => [b.userId, b._count.id])
-  );
-
-  const leaderboard = xpByUser.map((entry, index) => {
-    const user = userMap.get(entry.userId);
-    const totalXp = entry._sum.amount ?? 0;
-    return {
-      rank: index + 1,
-      userId: entry.userId,
-      name: user?.name ?? "Anonymous",
-      image: user?.image,
-      totalXp,
-      level: calculateLevel(totalXp),
-      badgeCount: badgeMap.get(entry.userId) ?? 0,
-    };
-  });
-
+  const currentUserId = (await requirePageUser()).id;
+  const leaderboard = await getLeaderboard();
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">

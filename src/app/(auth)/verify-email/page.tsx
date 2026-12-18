@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { db } from "@/lib/db";
-import { consumeEmailToken } from "@/lib/tokens";
+import { verifyEmail } from "@/services/learnerService";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Confirm email", robots: { index: false } };
@@ -21,14 +20,7 @@ interface Props {
 // first still proves the address receives mail.
 export default async function VerifyEmailPage({ searchParams }: Props) {
   const { token } = await searchParams;
-  const result = token ? await consumeEmailToken(token, "VERIFY_EMAIL") : ({ ok: false, reason: "invalid" } as const);
-
-  if (result.ok) {
-    await db.user.updateMany({
-      where: { id: result.userId, emailVerified: null },
-      data: { emailVerified: new Date() },
-    });
-  }
+  const result = await verifyEmail(token);
 
   return (
     <div className="space-y-5 text-center">

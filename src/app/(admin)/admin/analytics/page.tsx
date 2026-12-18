@@ -1,136 +1,16 @@
 import type { Metadata } from "next";
-import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
+import { getAnalytics } from "@/services/adminService";
 
 export const metadata: Metadata = { title: "Analytics · Admin" };
 
 export default async function AdminAnalyticsPage() {
   await requireAdmin();
-
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-  const [
-    dailyCompletions,
-    quizAttempts,
-    examAttempts,
-    topUserXp,
-    subjectEnrollments,
-    moduleCompletionData,
-  ] = await Promise.all([
-    // Daily active users (last 30 days) - users who completed a day
-    db.dayProgress.findMany({
-      where: {
-        status: "COMPLETED",
-        completedAt: { gte: thirtyDaysAgo },
-      },
-      select: {
-        userId: true,
-        completedAt: true,
-      },
-    }),
-    // Quiz stats
-    db.quizAttempt.aggregate({
-      _count: { id: true },
-      _avg: { score: true },
-    }),
-    // Exam stats
-    db.examAttempt.aggregate({
-      _count: { id: true },
-      _avg: { score: true },
-    }),
-    // Top 10 users by XP
-    db.xpLedger.groupBy({
-      by: ["userId"],
-      _sum: { amount: true },
-      orderBy: { _sum: { amount: "desc" } },
-      take: 10,
-    }),
-    // Subject enrollments
-    db.enrollment.groupBy({
-      by: ["subjectId"],
-      _count: { id: true },
-      orderBy: { _count: { id: "desc" } },
-    }),
-    // Module completion - days completed vs total days per module
-    db.module.findMany({
-      select: {
-        id: true,
-        title: true,
-        subject: { select: { title: true } },
-        days: {
-          select: {
-            id: true,
-            _count: {
-              select: {
-                progress: { where: { status: "COMPLETED" } },
-              },
-            },
-          },
-        },
-      },
-    }),
-  ]);
-
-  // Quiz pass rate
-  const quizPassed = await db.quizAttempt.count({ where: { passed: true } });
-  const quizTotal = quizAttempts._count.id;
-  const quizPassRate = quizTotal > 0 ? ((quizPassed / quizTotal) * 100).toFixed(1) : "N/A";
-
-  // Exam pass rate
-  const examPassed = await db.examAttempt.count({ where: { passed: true } });
-  const examTotal = examAttempts._count.id;
-  const examPassRate = examTotal > 0 ? ((examPassed / examTotal) * 100).toFixed(1) : "N/A";
-
-  // Build daily active user counts
-  const dauMap = new Map<string, Set<string>>();
-  for (const dp of dailyCompletions) {
-    if (!dp.completedAt) continue;
-    const dateKey = dp.completedAt.toISOString().slice(0, 10);
-    if (!dauMap.has(dateKey)) dauMap.set(dateKey, new Set());
-    dauMap.get(dateKey)!.add(dp.userId);
-  }
-
-  const dauEntries: { date: string; count: number }[] = [];
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    dauEntries.push({ date: key, count: dauMap.get(key)?.size ?? 0 });
-  }
-
-  // Get user names for top XP
-  const topUserIds = topUserXp.map((u) => u.userId);
-  const topUsers = await db.user.findMany({
-    where: { id: { in: topUserIds } },
-    select: { id: true, name: true, email: true },
-  });
-  const userMap = new Map(topUsers.map((u) => [u.id, u]));
-
-  // Get subject names
-  const subjectIds = subjectEnrollments.map((s) => s.subjectId);
-  const subjects = await db.subject.findMany({
-    where: { id: { in: subjectIds } },
-    select: { id: true, title: true },
-  });
-  const subjectMap = new Map(subjects.map((s) => [s.id, s.title]));
-
-  // Average completion rate per module
-  const totalEnrollmentCount = await db.enrollment.count();
-  const moduleCompletion = moduleCompletionData.map((mod) => {
-    const totalDays = mod.days.length;
-    if (totalDays === 0 || totalEnrollmentCount === 0) {
-      return { title: mod.title, subject: mod.subject.title, rate: "N/A" };
-    }
-    const completedDayInstances = mod.days.reduce(
-      (sum, day) => sum + day._count.progress,
-      0
-    );
-    const possibleCompletions = totalDays * totalEnrollmentCount;
-    const rate = ((completedDayInstances / possibleCompletions) * 100).toFixed(1);
-    return { title: mod.title, subject: mod.subject.title, rate: `${rate}%` };
-  });
-
+  const { dailyActive, quiz, exam, topUsers, subjects, moduleCompletion } = await getAnalytics();
+  const quizTotal = quiz.total;
+  const examTotal = exam.total;
+  const quizPassed = quiz.passed;
+  const examPassed = exam.passed;
   return (
     <div className="space-y-8">
       <div>
@@ -145,7 +25,7 @@ export default async function AdminAnalyticsPage() {
         <div className="rounded-lg border bg-card p-5">
           <p className="text-sm text-muted-foreground">Quiz Pass Rate</p>
           <p className="mt-1 text-2xl font-bold">
-            {quizPassRate}{quizPassRate !== "N/A" && "%"}
+            {quiz.passRate}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {quizPassed} / {quizTotal} attempts
@@ -154,7 +34,7 @@ export default async function AdminAnalyticsPage() {
         <div className="rounded-lg border bg-card p-5">
           <p className="text-sm text-muted-foreground">Exam Pass Rate</p>
           <p className="mt-1 text-2xl font-bold">
-            {examPassRate}{examPassRate !== "N/A" && "%"}
+            {exam.passRate}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {examPassed} / {examTotal} attempts
@@ -163,16 +43,16 @@ export default async function AdminAnalyticsPage() {
         <div className="rounded-lg border bg-card p-5">
           <p className="text-sm text-muted-foreground">Avg Quiz Score</p>
           <p className="mt-1 text-2xl font-bold">
-            {quizAttempts._avg.score !== null
-              ? `${quizAttempts._avg.score.toFixed(1)}%`
+            {quiz.averageScore !== null
+              ? `${quiz.averageScore.toFixed(1)}%`
               : "N/A"}
           </p>
         </div>
         <div className="rounded-lg border bg-card p-5">
           <p className="text-sm text-muted-foreground">Avg Exam Score</p>
           <p className="mt-1 text-2xl font-bold">
-            {examAttempts._avg.score !== null
-              ? `${examAttempts._avg.score.toFixed(1)}%`
+            {exam.averageScore !== null
+              ? `${exam.averageScore.toFixed(1)}%`
               : "N/A"}
           </p>
         </div>
@@ -184,7 +64,7 @@ export default async function AdminAnalyticsPage() {
           Daily Active Users (Last 30 Days)
         </h2>
         <div className="grid grid-cols-5 gap-2 sm:grid-cols-6 md:grid-cols-10">
-          {dauEntries.map((entry) => (
+          {dailyActive.map((entry) => (
             <div
               key={entry.date}
               className="rounded-md border bg-muted/30 p-2 text-center"
@@ -202,12 +82,12 @@ export default async function AdminAnalyticsPage() {
         {/* Top 10 users by XP */}
         <div className="rounded-lg border bg-card p-5">
           <h2 className="mb-4 text-lg font-semibold">Top 10 Users by XP</h2>
-          {topUserXp.length === 0 ? (
+          {topUsers.length === 0 ? (
             <p className="text-sm text-muted-foreground">No XP data yet.</p>
           ) : (
             <div className="space-y-3">
-              {topUserXp.map((entry, i) => {
-                const user = userMap.get(entry.userId);
+              {topUsers.map((entry, i) => {
+                const user = entry;
                 return (
                   <div
                     key={entry.userId}
@@ -227,7 +107,7 @@ export default async function AdminAnalyticsPage() {
                       </div>
                     </div>
                     <span className="shrink-0 font-semibold">
-                      {(entry._sum.amount ?? 0).toLocaleString()} XP
+                      {entry.xp.toLocaleString()} XP
                     </span>
                   </div>
                 );
@@ -241,22 +121,22 @@ export default async function AdminAnalyticsPage() {
           <h2 className="mb-4 text-lg font-semibold">
             Most Popular Subjects
           </h2>
-          {subjectEnrollments.length === 0 ? (
+          {subjects.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No enrollments yet.
             </p>
           ) : (
             <div className="space-y-3">
-              {subjectEnrollments.map((stat) => (
+              {subjects.map((stat) => (
                 <div
                   key={stat.subjectId}
                   className="flex items-center justify-between"
                 >
                   <span className="text-sm font-medium">
-                    {subjectMap.get(stat.subjectId) ?? "Unknown"}
+                    {stat.title}
                   </span>
                   <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-sm font-semibold text-primary">
-                    {stat._count.id} enrolled
+                    {stat.count} enrolled
                   </span>
                 </div>
               ))}

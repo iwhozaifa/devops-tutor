@@ -1,4 +1,3 @@
-import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 const id = z.string().min(1).max(64);
@@ -49,29 +48,3 @@ export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   password: z.string().min(1).max(200),
 });
-
-type ParseResult<T> =
-  | { data: T; error?: never }
-  | { data?: never; error: NextResponse };
-
-export async function parseBody<T extends z.ZodType>(
-  request: NextRequest,
-  schema: T
-): Promise<ParseResult<z.infer<T>>> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return {
-      error: NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }),
-    };
-  }
-
-  const result = schema.safeParse(body);
-  if (!result.success) {
-    return {
-      error: NextResponse.json({ error: "Invalid request body" }, { status: 400 }),
-    };
-  }
-  return { data: result.data };
-}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { isEnrolled } from "@/lib/enrollment";
+import { repositories } from "@/repositories";
+
+const isEnrolled = repositories.progress.isEnrolled;
 import { POST as dayProgress } from "@/app/api/progress/day/route";
 import { POST as submitQuiz } from "@/app/api/quizzes/[quizId]/submit/route";
 import { POST as submitExam } from "@/app/api/exams/[examId]/submit/route";

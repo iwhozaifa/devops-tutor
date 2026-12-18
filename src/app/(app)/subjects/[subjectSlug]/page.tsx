@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { currentUser } from "@/lib/current-user";
 import { EnrollButton } from "@/components/EnrollButton";
 import { ModuleAccordion } from "@/components/curriculum/ModuleAccordion";
+import { getSubjectOverview } from "@/services/catalogService";
 
 interface SubjectPageProps {
   params: Promise<{ subjectSlug: string }>;
@@ -10,41 +10,11 @@ interface SubjectPageProps {
 
 export default async function SubjectPage({ params }: SubjectPageProps) {
   const { subjectSlug } = await params;
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  const subject = await db.subject.findUnique({
-    where: { slug: subjectSlug, isPublished: true },
-    include: {
-      modules: {
-        include: {
-          days: {
-            include: {
-              progress: userId ? { where: { userId } } : false,
-            },
-            orderBy: { dayNumber: "asc" },
-          },
-        },
-        orderBy: { sortOrder: "asc" },
-      },
-      enrollments: userId ? { where: { userId } } : false,
-    },
-  });
-
+  const userId = (await currentUser())?.id;
+  const subject = await getSubjectOverview(subjectSlug, userId);
   if (!subject) notFound();
 
-  const isEnrolled =
-    "enrollments" in subject &&
-    Array.isArray(subject.enrollments) &&
-    subject.enrollments.length > 0;
-
-  const allDays = subject.modules.flatMap((m) => m.days);
-  const totalDays = allDays.length;
-  const completedDays = allDays.filter((d) => {
-    const p = "progress" in d && Array.isArray(d.progress) && d.progress[0];
-    return p && p.status === "COMPLETED";
-  }).length;
-
+  const { enrolled: isEnrolled, totalDays, completedDays } = subject;
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -92,21 +62,7 @@ export default async function SubjectPage({ params }: SubjectPageProps) {
       {/* Modules */}
       <div className="space-y-3">
         {subject.modules.map((mod) => {
-          const days = mod.days.map((day) => {
-            const progress =
-              "progress" in day && Array.isArray(day.progress)
-                ? day.progress[0]
-                : null;
-            return {
-              dayNumber: day.dayNumber,
-              title: day.title,
-              status: (progress?.status ?? "NOT_STARTED") as
-                | "NOT_STARTED"
-                | "IN_PROGRESS"
-                | "COMPLETED",
-            };
-          });
-
+          const days = mod.days;
           return (
             <ModuleAccordion
               key={mod.id}

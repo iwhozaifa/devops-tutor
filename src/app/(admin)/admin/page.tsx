@@ -1,85 +1,21 @@
 import type { Metadata } from "next";
-import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
 import { Users, BookOpen, Activity, TrendingUp } from "lucide-react";
+import { getAdminOverview } from "@/services/adminService";
 
 export const metadata: Metadata = { title: "Admin" };
 
 export default async function AdminDashboardPage() {
   await requireAdmin();
-
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-  const [
-    totalUsers,
-    totalEnrollments,
-    activeUsers,
-    subjectStats,
-    recentSignups,
-  ] = await Promise.all([
-    db.user.count(),
-    db.enrollment.count(),
-    db.dayProgress.findMany({
-      where: {
-        status: "COMPLETED",
-        completedAt: { gte: sevenDaysAgo },
-      },
-      select: { userId: true },
-      distinct: ["userId"],
-    }),
-    db.enrollment.groupBy({
-      by: ["subjectId"],
-      _count: { id: true },
-      orderBy: { _count: { id: "desc" } },
-    }),
-    db.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 10,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        createdAt: true,
-      },
-    }),
-  ]);
-
-  // Get subject titles for stats
-  const subjectIds = subjectStats.map((s) => s.subjectId);
-  const subjects = await db.subject.findMany({
-    where: { id: { in: subjectIds } },
-    select: { id: true, title: true },
-  });
-  const subjectMap = new Map(subjects.map((s) => [s.id, s.title]));
+  const overview = await getAdminOverview();
+  const { subjects: subjectStats, recentSignups } = overview;
 
   const stats = [
-    {
-      label: "Total Users",
-      value: totalUsers,
-      icon: Users,
-      color: "text-blue-600 bg-blue-500/10",
-    },
-    {
-      label: "Total Enrollments",
-      value: totalEnrollments,
-      icon: BookOpen,
-      color: "text-green-600 bg-green-500/10",
-    },
-    {
-      label: "Active Users (7d)",
-      value: activeUsers.length,
-      icon: Activity,
-      color: "text-orange-600 bg-orange-500/10",
-    },
-    {
-      label: "Subjects",
-      value: subjectStats.length,
-      icon: TrendingUp,
-      color: "text-purple-600 bg-purple-500/10",
-    },
+    { label: "Total Users", value: overview.totalUsers, icon: Users, color: "text-blue-600 bg-blue-500/10" },
+    { label: "Total Enrollments", value: overview.totalEnrollments, icon: BookOpen, color: "text-green-600 bg-green-500/10" },
+    { label: "Active Users (7d)", value: overview.activeUsers7d, icon: Activity, color: "text-orange-600 bg-orange-500/10" },
+    { label: "Subjects", value: subjectStats.length, icon: TrendingUp, color: "text-purple-600 bg-purple-500/10" },
   ];
-
   return (
     <div className="space-y-8">
       <div>
@@ -125,10 +61,10 @@ export default async function AdminDashboardPage() {
                   className="flex items-center justify-between"
                 >
                   <span className="text-sm font-medium">
-                    {subjectMap.get(stat.subjectId) ?? "Unknown"}
+                    {stat.title}
                   </span>
                   <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-sm font-semibold text-primary">
-                    {stat._count.id}
+                    {stat.count}
                   </span>
                 </div>
               ))}

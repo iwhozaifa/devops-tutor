@@ -1,60 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Flame, ArrowRight } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { requirePageUser } from "@/lib/current-user";
 import { Button } from "@/components/ui/button";
 import { ProgressOverview } from "@/components/dashboard/ProgressOverview";
+import { getDashboard } from "@/services/learnerService";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  const session = await auth();
-  if (!session?.user) redirect("/login");
-
-  const userId = session.user.id;
-
-  const [streak, enrollments] = await Promise.all([
-    db.streak.findUnique({ where: { userId } }),
-    db.enrollment.findMany({
-      where: { userId, status: "ACTIVE" },
-      include: {
-        subject: {
-          include: {
-            modules: {
-              include: {
-                days: {
-                  include: {
-                    progress: { where: { userId } },
-                  },
-                  orderBy: { dayNumber: "asc" },
-                },
-              },
-              orderBy: { sortOrder: "asc" },
-            },
-          },
-        },
-      },
-    }),
-  ]);
-
-  // Find the next incomplete day across all enrollments
-  let nextDayLink: string | null = null;
-  for (const enrollment of enrollments) {
-    for (const mod of enrollment.subject.modules) {
-      for (const day of mod.days) {
-        const progress = day.progress[0];
-        if (!progress || progress.status !== "COMPLETED") {
-          nextDayLink = `/subjects/${enrollment.subject.slug}/curriculum/${day.dayNumber}`;
-          break;
-        }
-      }
-      if (nextDayLink) break;
-    }
-    if (nextDayLink) break;
-  }
-
+  const user = await requirePageUser();
+  const { streak: s, enrollments, nextDay } = await getDashboard(user.id);
+  const streak = { currentStreak: s.current, longestStreak: s.longest };
+  const nextDayLink = nextDay?.href ?? null;
+  const session = { user };
   return (
     <div className="space-y-8">
       {/* Header */}
