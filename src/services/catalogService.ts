@@ -1,4 +1,4 @@
-import { parseJsonColumn, projectStepsSchema, publicOptions } from "@/lib/content-schemas";
+import { parseJsonColumn, projectStepsSchema, publicOptions, taskHintsSchema } from "@/lib/content-schemas";
 import { repositories } from "@/repositories";
 
 // Read models for the course pages: what to show, already shaped for the UI.
@@ -76,7 +76,10 @@ export async function getDayPage(slug: string, dayNumber: number, userId?: strin
   return {
     subject: { id: subject.id, slug: subject.slug, title: subject.title },
     enrolled,
-    day,
+    day: {
+      ...day,
+      tasks: day.tasks.map((t) => ({ ...t, hints: parseJsonColumn(taskHintsSchema, t.hints, `hints of task ${t.id}`) })),
+    },
     moduleTitle: allDays[index].moduleTitle,
     position: { index: index + 1, total: allDays.length },
     prevDay: index > 0 ? { dayNumber: allDays[index - 1].dayNumber, title: allDays[index - 1].title } : null,

@@ -100,14 +100,14 @@ export default async function DayPage({ params }: DayPageProps) {
                   description: task.description,
                   difficulty: task.difficulty,
                   xpReward: task.xpReward,
-                  hints: task.hints as string[] | null,
+                  hints: task.hints,
                   solution: task.solution,
                 }}
                 submission={
                   taskSubmissions[task.id]
                     ? {
                         id: taskSubmissions[task.id].id,
-                        status: taskSubmissions[task.id].status as "ATTEMPTED" | "COMPLETED" | "SKIPPED",
+                        status: taskSubmissions[task.id].status,
                         notes: taskSubmissions[task.id].notes,
                         submittedAt: taskSubmissions[task.id].submittedAt,
                       }

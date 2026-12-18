@@ -33,6 +33,8 @@ export const projectStepsSchema = z.array(
 );
 export type ProjectStep = z.infer<typeof projectStepsSchema>[number];
 
+export const taskHintsSchema = z.array(z.string()).nullable();
+
 export function parseJsonColumn<T extends z.ZodType>(schema: T, value: unknown, column: string): z.infer<T> {
   const result = schema.safeParse(value);
   if (!result.success) throw new Error(`Invalid ${column}: ${result.error.message}`);
