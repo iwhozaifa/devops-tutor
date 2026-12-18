@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { InlineText } from "./InlineText";
 
 interface TaskCardProps {
   task: {
@@ -56,12 +57,12 @@ function renderDescription(text: string) {
       return (
         <div key={i} className="flex gap-2 pl-2">
           <span className="shrink-0 font-medium text-muted-foreground">{listMatch[1]}.</span>
-          <span>{listMatch[2]}</span>
+          <span><InlineText text={listMatch[2]} /></span>
         </div>
       );
     }
 
-    return <p key={i}>{line}</p>;
+    return <p key={i}><InlineText text={line} /></p>;
   });
 }
 
@@ -73,24 +74,28 @@ export function TaskCard({ task, submission: initialSubmission, canSubmit = true
   const [solutionConfirmed, setSolutionConfirmed] = useState(false);
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const hints = Array.isArray(task.hints) ? task.hints : [];
   const difficulty = difficultyConfig[task.difficulty];
 
   async function handleSubmit(status: "COMPLETED" | "ATTEMPTED" | "SKIPPED") {
     setIsSubmitting(true);
+    setError(null);
     try {
       const res = await fetch(`/api/tasks/${task.id}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, notes: notes.trim() || undefined }),
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setSubmission(data.submission);
+      } else {
+        setError(data.error ?? "Could not save your answer. Please try again.");
       }
     } catch {
-      // silent fail
+      setError("You appear to be offline. Check your connection and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -126,6 +131,8 @@ export function TaskCard({ task, submission: initialSubmission, canSubmit = true
       {hints.length > 0 && (
         <div className="border-t px-5 py-3">
           <button
+            type="button"
+            aria-expanded={hintsOpen}
             onClick={() => setHintsOpen(!hintsOpen)}
             className="flex w-full items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
@@ -139,7 +146,7 @@ export function TaskCard({ task, submission: initialSubmission, canSubmit = true
                 <div key={i}>
                   {i < hintsRevealed ? (
                     <div className="rounded-md bg-muted/50 p-3 text-sm">
-                      <span className="font-medium">Hint {i + 1}:</span> {hint}
+                      <span className="font-medium">Hint {i + 1}:</span> <InlineText text={hint} />
                     </div>
                   ) : i === hintsRevealed ? (
                     <Button
@@ -161,6 +168,8 @@ export function TaskCard({ task, submission: initialSubmission, canSubmit = true
       {task.solution && (
         <div className="border-t px-5 py-3">
           <button
+            type="button"
+            aria-expanded={solutionOpen}
             onClick={() => setSolutionOpen(!solutionOpen)}
             className="flex w-full items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
@@ -197,12 +206,21 @@ export function TaskCard({ task, submission: initialSubmission, canSubmit = true
       {/* Submission */}
       {!canSubmit && !submission ? null : !submission ? (
         <div className="border-t p-5 space-y-3">
+          <label htmlFor={`notes-${task.id}`} className="text-sm font-medium">
+            Notes <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
           <textarea
+            id={`notes-${task.id}`}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Notes (optional) — describe your approach, questions, or learnings..."
-            className="w-full rounded-md border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring min-h-[80px] resize-y"
+            placeholder="Your approach, questions or what you learned"
+            className="w-full rounded-md border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-h-[80px] resize-y"
           />
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => handleSubmit("COMPLETED")}
@@ -234,9 +252,16 @@ export function TaskCard({ task, submission: initialSubmission, canSubmit = true
         </div>
       ) : (
         <div className="border-t px-5 py-3">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <StatusBadge status={submission.status} />
-            <span>Submitted</span>
+          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span role="status" className="flex items-center gap-2">
+              <StatusBadge status={submission.status} />
+              Saved
+            </span>
+            {canSubmit && (
+              <Button variant="ghost" size="sm" onClick={() => setSubmission(null)}>
+                Change
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -249,7 +274,7 @@ function StatusBadge({ status }: { status: "ATTEMPTED" | "COMPLETED" | "SKIPPED"
   const Icon = config.icon;
   return (
     <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", config.className)}>
-      <Icon className="h-3 w-3" />
+      <Icon className="h-3 w-3" aria-hidden="true" />
       {config.label}
     </span>
   );

@@ -30,7 +30,7 @@ export default async function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex items-center gap-4 rounded-lg border bg-card p-5">
           <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-orange-500/10">
-            <Flame className="h-6 w-6 text-orange-500" />
+            <Flame className="h-6 w-6 text-orange-500" aria-hidden="true" />
           </div>
           <div>
             <p className="text-2xl font-bold">{streak?.currentStreak ?? 0}</p>
@@ -44,17 +44,15 @@ export default async function DashboardPage() {
         </div>
 
         {nextDayLink && (
-          <div className="flex items-center justify-between rounded-lg border bg-card p-5">
-            <div>
-              <p className="font-medium">Continue Learning</p>
-              <p className="text-sm text-muted-foreground">
-                Pick up where you left off
-              </p>
+          <div className="flex items-center justify-between gap-4 rounded-lg border bg-card p-5">
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">Up next · {nextDay?.subjectTitle}</p>
+              <p className="font-medium">{nextDay?.title}</p>
             </div>
-            <Button size="sm" asChild>
+            <Button size="sm" asChild className="shrink-0">
               <Link href={nextDayLink}>
                 Continue
-                <ArrowRight className="ml-1 h-4 w-4" />
+                <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
           </div>

@@ -21,7 +21,26 @@ export function AttemptTable({ heading, itemLabel, rows }: { heading: string; it
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No {itemLabel.toLowerCase()} attempts yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card shadow-sm">
+        <>
+        {/* Phones: one card per attempt, so nothing is cut off */}
+        <ul className="divide-y rounded-lg border bg-card shadow-sm sm:hidden">
+          {rows.map((row) => (
+            <li key={row.id} className="flex items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="font-medium">{row.title}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {new Date(row.completedAt).toLocaleDateString()}
+                  {row.timeSpent !== undefined && ` · ${formatDuration(row.timeSpent)}`}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="font-semibold tabular-nums">{row.score}%</p>
+                <ResultPill passed={row.passed} />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-lg border bg-card shadow-sm sm:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50">
@@ -52,22 +71,29 @@ export function AttemptTable({ heading, itemLabel, rows }: { heading: string; it
                     </td>
                   )}
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        row.passed
-                          ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
-                          : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
-                      }`}
-                    >
-                      {row.passed ? "Passed" : "Failed"}
-                    </span>
+                    <ResultPill passed={row.passed} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        </>
       )}
     </section>
+  );
+}
+
+function ResultPill({ passed }: { passed: boolean }) {
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+        passed
+          ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
+          : "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
+      }`}
+    >
+      {passed ? "Passed" : "Failed"}
+    </span>
   );
 }

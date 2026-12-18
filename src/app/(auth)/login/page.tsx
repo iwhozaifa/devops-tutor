@@ -4,6 +4,7 @@ import { Suspense, useActionState } from "react";
 import Link from "next/link";
 import { Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { loginUser } from "@/lib/auth-actions";
 import { ResetNotice } from "./ResetNotice";
 
@@ -33,7 +34,7 @@ export default function LoginPage() {
 
       <form action={formAction} className="space-y-4">
         {state?.error && (
-          <div className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div role="alert" className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {state.error}
           </div>
         )}
@@ -45,10 +46,11 @@ export default function LoginPage() {
           <input
             id="email"
             name="email"
+            autoComplete="email"
             type="email"
             required
             placeholder="you@example.com"
-            className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-base shadow-sm sm:h-9 sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
 
@@ -61,13 +63,14 @@ export default function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
+            autoComplete="current-password"
+            
             required
             placeholder="••••••••"
-            className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-base shadow-sm sm:h-9 sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
 

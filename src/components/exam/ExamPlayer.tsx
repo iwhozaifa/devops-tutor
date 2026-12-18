@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Flag,
   Send,
@@ -62,7 +62,16 @@ export function ExamPlayer({ exam, subjectSlug }: ExamPlayerProps) {
   const [submitting, setSubmitting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const elapsedRef = useRef(0);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // Native <dialog>: traps focus, closes on Escape, returns focus to the opener
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (showConfirm && !dialog?.open) dialog?.showModal();
+    if (!showConfirm && dialog?.open) dialog.close();
+  }, [showConfirm]);
 
   const question = exam.questions[currentIndex];
   const answeredCount = Object.keys(answers).filter(
@@ -91,6 +100,7 @@ export function ExamPlayer({ exam, subjectSlug }: ExamPlayerProps) {
   const handleSubmit = useCallback(async () => {
     setShowConfirm(false);
     setSubmitting(true);
+    setError(null);
     try {
       const payload = {
         answers: exam.questions.map((q) => ({
@@ -106,13 +116,14 @@ export function ExamPlayer({ exam, subjectSlug }: ExamPlayerProps) {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Submit failed");
-
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? "Your exam could not be submitted. Your answers are kept: please try again.");
+        return;
+      }
       setResult(data);
-    } catch (err) {
-      console.error(err);
-      alert("Failed to submit exam. Please try again.");
+    } catch {
+      setError("You appear to be offline. Your answers are kept: check your connection and submit again.");
     } finally {
       setSubmitting(false);
     }
@@ -171,93 +182,15 @@ export function ExamPlayer({ exam, subjectSlug }: ExamPlayerProps) {
         />
       </div>
 
-      {/* Mobile question nav: horizontal scrollable */}
-      <div className="md:hidden">
-        <div className="mb-1 flex items-center justify-between">
-          <p className="text-xs font-medium text-muted-foreground">
-            {answeredCount}/{exam.questions.length} answered
-          </p>
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {exam.questions.map((q, i) => {
-            const isAnswered = answers[q.id] && answers[q.id].length > 0;
-            const isFlagged = flagged.has(q.id);
-            const isCurrent = i === currentIndex;
-            return (
-              <button
-                key={q.id}
-                onClick={() => setCurrentIndex(i)}
-                className={cn(
-                  "relative flex h-8 w-8 shrink-0 items-center justify-center rounded text-xs font-medium transition-colors",
-                  isCurrent
-                    ? "bg-primary text-primary-foreground"
-                    : isAnswered
-                    ? "bg-primary/20 text-primary"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {i + 1}
-                {isFlagged && (
-                  <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-yellow-500" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="flex gap-6">
-        {/* Sidebar: question navigation (desktop only) */}
-        <div className="hidden w-48 shrink-0 md:block">
-          <div className="sticky top-8 space-y-3">
-            <p className="text-xs font-medium text-muted-foreground">
-              {answeredCount}/{exam.questions.length} answered
-            </p>
-            <div className="grid grid-cols-5 gap-2">
-              {exam.questions.map((q, i) => {
-                const isAnswered = answers[q.id] && answers[q.id].length > 0;
-                const isFlagged = flagged.has(q.id);
-                const isCurrent = i === currentIndex;
-                return (
-                  <button
-                    key={q.id}
-                    onClick={() => setCurrentIndex(i)}
-                    className={cn(
-                      "relative flex h-8 w-8 items-center justify-center rounded text-xs font-medium transition-colors",
-                      isCurrent
-                        ? "bg-primary text-primary-foreground"
-                        : isAnswered
-                        ? "bg-primary/20 text-primary"
-                        : "bg-muted text-muted-foreground"
-                    )}
-                  >
-                    {i + 1}
-                    {isFlagged && (
-                      <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-yellow-500" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="space-y-1 pt-2 text-xs text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded bg-primary/20" />
-                Answered
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded bg-muted" />
-                Unanswered
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="relative h-3 w-3 rounded bg-muted">
-                  <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-yellow-500" />
-                </span>
-                Flagged
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="flex flex-col gap-6 md:flex-row">
+        <QuestionNav
+          questions={exam.questions}
+          answers={answers}
+          flagged={flagged}
+          currentIndex={currentIndex}
+          answeredCount={answeredCount}
+          onSelect={setCurrentIndex}
+        />
 
         {/* Main content */}
         <div className="min-w-0 flex-1 space-y-4">
@@ -276,6 +209,12 @@ export function ExamPlayer({ exam, subjectSlug }: ExamPlayerProps) {
             questionNumber={currentIndex + 1}
             totalQuestions={exam.questions.length}
           />
+
+          {error && (
+            <p role="alert" className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
           {/* Actions */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -308,7 +247,7 @@ export function ExamPlayer({ exam, subjectSlug }: ExamPlayerProps) {
                 size="sm"
                 onClick={toggleFlag}
               >
-                <Flag className="mr-1 h-4 w-4" />
+                <Flag className="mr-1 h-4 w-4" aria-hidden="true" />
                 {flagged.has(question.id) ? "Flagged" : "Flag"}
               </Button>
               <Button
@@ -329,41 +268,104 @@ export function ExamPlayer({ exam, subjectSlug }: ExamPlayerProps) {
       </div>
 
       {/* Confirmation dialog */}
-      {showConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="mx-4 w-full max-w-md rounded-lg border bg-card p-6 shadow-lg">
-            <div className="mb-4 flex items-center gap-3">
-              <AlertTriangle className="h-6 w-6 text-yellow-500" />
-              <h3 className="text-lg font-semibold">Submit Exam?</h3>
-            </div>
-            <p className="mb-2 text-sm text-muted-foreground">
-              You have answered {answeredCount} of {exam.questions.length}{" "}
-              questions.
-            </p>
-            {flagged.size > 0 && (
-              <p className="mb-2 text-sm text-yellow-600">
-                {flagged.size} question{flagged.size > 1 ? "s" : ""} flagged for
-                review.
-              </p>
-            )}
-            {answeredCount < exam.questions.length && (
-              <p className="mb-4 text-sm text-red-600">
-                {exam.questions.length - answeredCount} question
-                {exam.questions.length - answeredCount > 1 ? "s" : ""}{" "}
-                unanswered.
-              </p>
-            )}
-            <div className="flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setShowConfirm(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleSubmit}>
-                Confirm Submit
-              </Button>
-            </div>
-          </div>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="submit-exam-title"
+        onClose={() => setShowConfirm(false)}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/50"
+      >
+        <div className="mb-4 flex items-center gap-3">
+          <AlertTriangle className="h-6 w-6 text-yellow-500" aria-hidden="true" />
+          <h3 id="submit-exam-title" className="text-lg font-semibold">
+            Submit exam?
+          </h3>
         </div>
-      )}
+        <p className="mb-2 text-sm text-muted-foreground">
+          You have answered {answeredCount} of {exam.questions.length} questions.
+        </p>
+        {flagged.size > 0 && (
+          <p className="mb-2 text-sm text-yellow-800 dark:text-yellow-400">
+            {flagged.size} question{flagged.size > 1 ? "s" : ""} flagged for review.
+          </p>
+        )}
+        {answeredCount < exam.questions.length && (
+          <p className="mb-4 text-sm text-destructive">
+            {exam.questions.length - answeredCount} question
+            {exam.questions.length - answeredCount > 1 ? "s" : ""} unanswered: they count as wrong.
+          </p>
+        )}
+        <div className="flex justify-end gap-3">
+          <Button variant="outline" onClick={() => setShowConfirm(false)} autoFocus>
+            Keep answering
+          </Button>
+          <Button onClick={handleSubmit}>Submit exam</Button>
+        </div>
+      </dialog>
     </div>
+  );
+}
+
+interface QuestionNavProps {
+  questions: { id: string }[];
+  answers: Record<string, string[]>;
+  flagged: Set<string>;
+  currentIndex: number;
+  answeredCount: number;
+  onSelect: (index: number) => void;
+}
+
+/** Question grid: scrolls sideways on phones, a sidebar from md up. */
+function QuestionNav({ questions, answers, flagged, currentIndex, answeredCount, onSelect }: QuestionNavProps) {
+  return (
+    <nav aria-label="Exam questions" className="md:w-48 md:shrink-0">
+      <div className="space-y-3 md:sticky md:top-8">
+        <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
+          {answeredCount}/{questions.length} answered
+        </p>
+        <ol className="flex gap-2 overflow-x-auto pb-2 md:grid md:grid-cols-5 md:overflow-visible md:pb-0">
+          {questions.map((q, i) => {
+            const isAnswered = (answers[q.id]?.length ?? 0) > 0;
+            const isFlagged = flagged.has(q.id);
+            const isCurrent = i === currentIndex;
+            return (
+              <li key={q.id} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onSelect(i)}
+                  aria-current={isCurrent ? "step" : undefined}
+                  aria-label={`Question ${i + 1}${isAnswered ? ", answered" : ", not answered"}${isFlagged ? ", flagged" : ""}`}
+                  className={cn(
+                    "relative flex h-9 w-9 cursor-pointer items-center justify-center rounded text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                    isCurrent
+                      ? "bg-primary text-primary-foreground"
+                      : isAnswered
+                        ? "border border-primary/40 bg-primary/15 font-semibold text-foreground"
+                        : "border border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground"
+                  )}
+                >
+                  {i + 1}
+                  {isFlagged && <Flag className="absolute -right-1.5 -top-1.5 h-3.5 w-3.5 fill-yellow-400 text-yellow-600" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        {/* Legend: state is shown by fill and border style, not colour alone */}
+        <ul className="hidden space-y-1 pt-2 text-xs text-muted-foreground md:block">
+          <li className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded border border-primary/40 bg-primary/15" aria-hidden="true" />
+            Answered
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded border border-dashed border-muted-foreground/40" aria-hidden="true" />
+            Not answered
+          </li>
+          <li className="flex items-center gap-2">
+            <Flag className="h-3 w-3 fill-yellow-400 text-yellow-600" aria-hidden="true" />
+            Flagged
+          </li>
+        </ul>
+      </div>
+    </nav>
   );
 }

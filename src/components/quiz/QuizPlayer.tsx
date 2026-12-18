@@ -50,12 +50,10 @@ export function QuizPlayer({ quiz, subjectSlug, dayNumber }: QuizPlayerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
 
   const question = quiz.questions[currentIndex];
-  const allAnswered = quiz.questions.every(
-    (q) => answers[q.id] && answers[q.id].length > 0
-  );
 
   const handleAnswer = useCallback(
     (selectedIds: string[]) => {
@@ -65,6 +63,13 @@ export function QuizPlayer({ quiz, subjectSlug, dayNumber }: QuizPlayerProps) {
   );
 
   async function handleSubmit() {
+    const unanswered = quiz.questions.flatMap((q, i) => ((answers[q.id]?.length ?? 0) > 0 ? [] : [i + 1]));
+    if (unanswered.length > 0) {
+      setError(`Answer question${unanswered.length > 1 ? "s" : ""} ${unanswered.join(", ")} before submitting.`);
+      setCurrentIndex(unanswered[0] - 1);
+      return;
+    }
+    setError(null);
     setSubmitting(true);
     try {
       const payload = {
@@ -80,15 +85,14 @@ export function QuizPlayer({ quiz, subjectSlug, dayNumber }: QuizPlayerProps) {
         body: JSON.stringify(payload),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error("Failed to submit quiz");
+        setError(data.error ?? "Your quiz could not be submitted. Your answers are kept: please try again.");
+        return;
       }
-
-      const data = await res.json();
       setResult(data);
-    } catch (err) {
-      console.error(err);
-      alert("Failed to submit quiz. Please try again.");
+    } catch {
+      setError("You appear to be offline. Your answers are kept: check your connection and submit again.");
     } finally {
       setSubmitting(false);
     }
@@ -157,61 +161,67 @@ export function QuizPlayer({ quiz, subjectSlug, dayNumber }: QuizPlayerProps) {
         totalQuestions={quiz.questions.length}
       />
 
-      {/* Navigation */}
-      <div className="flex items-center justify-between">
+      {error && (
+        <p role="alert" className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      {/* Navigation: Next until the last question, then Submit (one primary action) */}
+      <div className="flex items-center justify-between gap-2">
         <Button
           variant="outline"
           onClick={() => setCurrentIndex((i) => i - 1)}
           disabled={currentIndex === 0}
         >
-          <ChevronLeft className="mr-1 h-4 w-4" />
+          <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
           Previous
         </Button>
 
         <div className="flex gap-2">
           {currentIndex < quiz.questions.length - 1 ? (
-            <Button
-              variant="outline"
-              onClick={() => setCurrentIndex((i) => i + 1)}
-            >
+            <Button onClick={() => setCurrentIndex((i) => i + 1)}>
               Next
-              <ChevronRight className="ml-1 h-4 w-4" />
+              <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
             </Button>
-          ) : null}
-
-          <Button onClick={handleSubmit} disabled={!allAnswered || submitting}>
-            {submitting ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="mr-2 h-4 w-4" />
-            )}
-            Submit Quiz
-          </Button>
+          ) : (
+            <Button onClick={handleSubmit} disabled={submitting}>
+              {submitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="mr-2 h-4 w-4" aria-hidden="true" />
+              )}
+              {submitting ? "Submitting…" : "Submit Quiz"}
+            </Button>
+          )}
         </div>
       </div>
 
       {/* Question dots */}
-      <div className="flex flex-wrap justify-center gap-2">
+      <nav aria-label="Quiz questions" className="flex flex-wrap justify-center gap-2">
         {quiz.questions.map((q, i) => {
           const isAnswered = answers[q.id] && answers[q.id].length > 0;
           const isCurrent = i === currentIndex;
           return (
             <button
               key={q.id}
+              type="button"
               onClick={() => setCurrentIndex(i)}
-              className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-colors ${
+              aria-current={isCurrent ? "step" : undefined}
+              aria-label={`Question ${i + 1}${isAnswered ? ", answered" : ", not answered"}`}
+              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 ${
                 isCurrent
                   ? "bg-primary text-primary-foreground"
                   : isAnswered
-                  ? "bg-primary/20 text-primary"
-                  : "bg-muted text-muted-foreground"
+                  ? "border border-primary/40 bg-primary/15 font-semibold text-foreground"
+                  : "border border-dashed border-muted-foreground/40 text-muted-foreground"
               }`}
             >
               {i + 1}
             </button>
           );
         })}
-      </div>
+      </nav>
     </div>
   );
 }

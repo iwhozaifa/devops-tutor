@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowRight, FileQuestion, FolderGit2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { currentUser } from "@/lib/current-user";
 import { EnrollButton } from "@/components/EnrollButton";
 import { ModuleAccordion } from "@/components/curriculum/ModuleAccordion";
@@ -37,7 +40,36 @@ export default async function SubjectPage({ params }: SubjectPageProps) {
         {!isEnrolled && userId && (
           <EnrollButton subjectId={subject.id} subjectSlug={subject.slug} />
         )}
+        {!userId && (
+          <Button asChild>
+            <Link href="/register">Sign up to enroll</Link>
+          </Button>
+        )}
       </div>
+
+      {/* Where to go next: one primary action, then the other parts of the subject */}
+      <nav aria-label="Subject sections" className="flex flex-wrap gap-2">
+        {isEnrolled && subject.nextDayNumber !== null && (
+          <Button asChild>
+            <Link href={`/subjects/${subject.slug}/curriculum/${subject.nextDayNumber}`}>
+              {completedDays === 0 ? "Start Day 1" : `Continue with Day ${subject.nextDayNumber}`}
+              <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
+        <Button variant="outline" asChild>
+          <Link href={`/subjects/${subject.slug}/projects`}>
+            <FolderGit2 className="mr-1 h-4 w-4" aria-hidden="true" />
+            Projects
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={`/subjects/${subject.slug}/exams`}>
+            <FileQuestion className="mr-1 h-4 w-4" aria-hidden="true" />
+            Practice exam
+          </Link>
+        </Button>
+      </nav>
 
       {/* Progress bar if enrolled */}
       {isEnrolled && totalDays > 0 && (

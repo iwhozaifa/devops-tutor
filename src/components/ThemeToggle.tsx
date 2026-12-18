@@ -17,7 +17,8 @@ export function ThemeToggle() {
   if (!mounted) {
     return (
       <Button variant="ghost" size="icon" className="h-8 w-8" disabled>
-        <Monitor className="h-4 w-4" />
+        <Monitor className="h-4 w-4" aria-hidden="true" />
+        <span className="sr-only">Theme</span>
       </Button>
     );
   }

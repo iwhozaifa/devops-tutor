@@ -41,6 +41,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       )}
 
+      <main id="main" className="flex flex-1 flex-col">
       {/* Hero */}
       <section className="flex flex-1 flex-col items-center justify-center px-4 py-16 text-center sm:px-6 sm:py-24">
         <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
@@ -80,6 +81,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           ))}
         </div>
       </section>
+
+      </main>
 
       {/* Footer */}
       <footer className="border-t px-4 py-6 text-center text-sm text-muted-foreground sm:px-6 sm:py-8">
