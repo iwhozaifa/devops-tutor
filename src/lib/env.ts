@@ -17,16 +17,16 @@ const schema = z
     AUTH_URL: z.url().optional(),
     AUTH_GITHUB_ID: z.string().min(1).optional(),
     AUTH_GITHUB_SECRET: z.string().min(1).optional(),
-    // Number of reverse proxies (e.g. the ALB) that append to X-Forwarded-For
+    // Number of reverse proxies in front of the app that append to X-Forwarded-For
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
     APP_VERSION: z.string().default("dev"),
-    // ses in production; file for E2E tests; log (development only) prints links
-    MAIL_TRANSPORT: z.enum(["ses", "file", "log"]).optional(),
+    // mailpit: local inbox (docker compose); file: E2E tests; log: prints links
+    MAIL_TRANSPORT: z.enum(["mailpit", "file", "log"]).optional(),
     MAIL_FROM: z.string().min(3).optional(),
     MAIL_FILE_DIR: z.string().default(".mail-outbox"),
-    AWS_REGION: z.string().min(1).optional(),
+    MAILPIT_URL: z.url().default("http://localhost:8025"),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.AUTH_URL) {
@@ -40,12 +40,8 @@ const schema = z
       ctx.addIssue({
         code: "custom",
         path: ["MAIL_TRANSPORT"],
-        message: "must be ses in production (log would write account links to the logs)",
+        message: "must be mailpit or file in production (log would write account links to the logs)",
       });
-    }
-    if (env.MAIL_TRANSPORT === "ses") {
-      if (!env.MAIL_FROM) ctx.addIssue({ code: "custom", path: ["MAIL_FROM"], message: "is required for SES" });
-      if (!env.AWS_REGION) ctx.addIssue({ code: "custom", path: ["AWS_REGION"], message: "is required for SES" });
     }
     if (!env.AUTH_GITHUB_ID !== !env.AUTH_GITHUB_SECRET) {
       ctx.addIssue({
@@ -56,7 +52,7 @@ const schema = z
     }
   });
 
-export type Env = z.infer<typeof schema> & { MAIL_TRANSPORT: "ses" | "file" | "log" };
+export type Env = z.infer<typeof schema> & { MAIL_TRANSPORT: "mailpit" | "file" | "log" };
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
   // Treat empty strings as unset so `FOO=` in an env file falls back to the default

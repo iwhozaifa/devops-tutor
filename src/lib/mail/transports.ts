@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 
 // Orders outbox files written within the same millisecond
 let fileSeq = 0;
@@ -17,11 +16,9 @@ export interface MailTransport {
   send(message: MailMessage): Promise<void>;
 }
 
-type SesLike = Pick<SESv2Client, "send"> | { send: (command: SendEmailCommand) => Promise<unknown> };
-
 export type TransportConfig =
-  // Production: Amazon SES (credentials from the EC2 instance role)
-  | { kind: "ses"; from: string; region: string; sesClient?: SesLike }
+  // Local inbox: Mailpit's HTTP send API (web UI on the same port)
+  | { kind: "mailpit"; from: string; url: string; fetch?: typeof fetch }
   // E2E tests: one JSON file per message, read back by the test
   | { kind: "file"; from: string; dir: string }
   // Development: log instead of sending
@@ -29,25 +26,17 @@ export type TransportConfig =
 
 export function createTransport(config: TransportConfig): MailTransport {
   switch (config.kind) {
-    case "ses": {
-      const client = config.sesClient ?? new SESv2Client({ region: config.region });
+    case "mailpit": {
+      const doFetch = config.fetch ?? fetch;
+      const from = parseAddress(config.from);
       return {
         async send(m) {
-          await client.send(
-            new SendEmailCommand({
-              FromEmailAddress: config.from,
-              Destination: { ToAddresses: [m.to] },
-              Content: {
-                Simple: {
-                  Subject: { Data: m.subject, Charset: "UTF-8" },
-                  Body: {
-                    Text: { Data: m.text, Charset: "UTF-8" },
-                    Html: { Data: m.html, Charset: "UTF-8" },
-                  },
-                },
-              },
-            })
-          );
+          const res = await doFetch(`${config.url}/api/v1/send`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ From: from, To: [{ Email: m.to }], Subject: m.subject, Text: m.text, HTML: m.html }),
+          });
+          if (!res.ok) throw new Error(`Mailpit send failed: ${res.status} ${await res.text()}`);
         },
       };
     }
@@ -70,4 +59,10 @@ export function createTransport(config: TransportConfig): MailTransport {
         },
       };
   }
+}
+
+/** "Name <a@b.c>" or "a@b.c" -> Mailpit's { Email, Name } shape. */
+export function parseAddress(address: string): { Email: string; Name?: string } {
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(address);
+  return match ? { Email: match[2], ...(match[1] && { Name: match[1] }) } : { Email: address.trim() };
 }

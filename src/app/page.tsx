@@ -8,13 +8,13 @@ const valueProps = [
     icon: BookOpen,
     title: "Structured Curriculum",
     description:
-      "Follow a day-by-day learning path covering all major DevOps domains, from CI/CD to cloud infrastructure.",
+      "Follow a 14-day learning path through two foundation modules: Linux fundamentals and version control with Git.",
   },
   {
     icon: Award,
-    title: "Certification Prep",
+    title: "Quizzes and Practice Exam",
     description:
-      "Practice exams and quizzes aligned with industry certifications like AWS, Kubernetes, and Terraform.",
+      "Check each day with a quiz, then take a timed practice exam that is graded instantly.",
   },
   {
     icon: Terminal,
@@ -48,9 +48,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <span className="text-primary/80">One Day at a Time</span>
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
-          A structured, gamified curriculum that takes you from fundamentals to
-          certification-ready — with curated resources, quizzes, and hands-on
-          tasks every single day.
+          A structured, gamified course in the DevOps foundations, Linux and
+          Git, with curated resources, quizzes and hands-on tasks every day.
         </p>
         <div className="mt-10 flex flex-col gap-4 sm:flex-row">
           <Button size="lg" asChild>

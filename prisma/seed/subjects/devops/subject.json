@@ -1,7 +1,7 @@
 {
   "slug": "devops",
   "title": "DevOps Engineering",
-  "description": "Master DevOps tools and practices — from Linux fundamentals and networking to CI/CD, containers, Kubernetes, and cloud infrastructure. Structured around real certification paths.",
+  "description": "The DevOps foundations in 14 days: Linux fundamentals and version control with Git, with daily quizzes and two hands-on projects. A Kubernetes (CKA) practice exam is included as a stretch goal for what comes next.",
   "icon": "server",
   "isPublished": true
 }

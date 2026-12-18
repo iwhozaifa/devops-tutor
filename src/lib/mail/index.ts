@@ -12,8 +12,8 @@ function getTransport(): MailTransport {
   const e = env();
   const from = e.MAIL_FROM ?? "DevOps Tutor <no-reply@localhost>";
   transport =
-    e.MAIL_TRANSPORT === "ses"
-      ? createTransport({ kind: "ses", from, region: e.AWS_REGION! })
+    e.MAIL_TRANSPORT === "mailpit"
+      ? createTransport({ kind: "mailpit", from, url: e.MAILPIT_URL })
       : e.MAIL_TRANSPORT === "file"
         ? createTransport({ kind: "file", from, dir: e.MAIL_FILE_DIR })
         : createTransport({ kind: "log", from, log: logger.info });

@@ -9,9 +9,8 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // The migration engine and node-postgres read TLS options from the URL
-    // differently (see docs/DEPLOYMENT.md), so production can give the CLI
-    // its own URL. Locally both are the same.
+    // MIGRATE_DATABASE_URL lets the migration CLI use a different URL
+    // (e.g. other TLS options); locally both are the same.
     url: process.env["MIGRATE_DATABASE_URL"] ?? process.env["DATABASE_URL"],
   },
 });

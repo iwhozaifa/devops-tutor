@@ -53,10 +53,5 @@ next-env.d.ts
 /.mail-outbox/
 /.mail-outbox-test/
 
-# terraform
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-!*.tfvars.example
-backend.hcl
+# local tool settings
+.claude/settings.local.json

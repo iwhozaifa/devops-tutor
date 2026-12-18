@@ -5,7 +5,7 @@ describe("clientIpFrom", () => {
   const xff = (v: string) => new Headers({ "x-forwarded-for": v });
 
   it("ignores client-supplied entries left of the trusted proxy", () => {
-    // Client sent "X-Forwarded-For: 1.1.1.1"; the ALB appended the real address
+    // Client sent "X-Forwarded-For: 1.1.1.1"; the proxy appended the real address
     expect(clientIpFrom(xff("1.1.1.1, 203.0.113.7"), 1)).toBe("203.0.113.7");
   });
 
