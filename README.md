@@ -11,6 +11,7 @@ Built with Next.js 16, TypeScript, PostgreSQL and Prisma, structured in three la
 | Git | any | Download the code |
 | Node.js | 20.9 or newer (22 recommended) | Runs the app, includes `npm` |
 | Docker (with Docker Compose) | any recent | Runs PostgreSQL and the Mailpit email inbox, so nothing else has to be installed |
+| *or, on Windows without Docker:* PostgreSQL | 16 | The database, installed directly (see [Windows without WSL](#windows-without-wsl)) |
 
 No cloud account, API key or paid service is needed. Ports 3000 (app), 5432 (database) and 8025 (email inbox) must be free.
 
@@ -37,13 +38,7 @@ brew install git node@22
 brew install --cask docker        # then open Docker Desktop once so the engine starts
 ```
 
-**Windows** (PowerShell)
-
-```powershell
-winget install --id Git.Git -e
-winget install --id OpenJS.NodeJS.LTS -e
-winget install --id Docker.DockerDesktop -e   # restart, then start Docker Desktop
-```
+**Windows (native, no WSL)**: see [Windows without WSL](#windows-without-wsl) below; it has its own install and run steps.
 
 Check everything is installed:
 
@@ -51,16 +46,16 @@ Check everything is installed:
 git --version && node --version && npm --version && docker compose version
 ```
 
-## Run it
+## Run it (Linux, macOS, WSL)
 
 ```bash
 git clone https://github.com/iwhozaifa/scd-project.git
 cd scd-project
 npm install                       # installs packages and generates the Prisma client
-cp .env.example .env              # Windows PowerShell: copy .env.example .env
+cp .env.example .env
 ```
 
-Open `.env` and replace the `AUTH_SECRET` value with a random secret. This prints one (works on every OS):
+Open `.env` and replace the `AUTH_SECRET` value with a random secret. This prints one:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
@@ -77,6 +72,85 @@ npm run dev                       # open http://localhost:3000
 ```
 
 Next time, only `docker compose up -d` and `npm run dev` are needed. To stop: press Ctrl+C, then `docker compose down` (the data is kept; `docker compose down -v` deletes it).
+
+## Windows without WSL
+
+Everything below runs in **PowerShell** (Start menu → "PowerShell"). You never open a Linux terminal. Run each line on its own: older PowerShell does not understand `&&`.
+
+### 1. Install Git and Node.js
+
+```powershell
+winget install --id Git.Git -e
+winget install --id OpenJS.NodeJS.LTS -e
+```
+
+Close and reopen PowerShell so the new commands are found. If `npm` then says *"running scripts is disabled on this system"*, allow it once for your user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+### 2. Install the database: choose A or B
+
+**A. Docker Desktop (recommended: also gives the Mailpit email inbox)**
+
+```powershell
+winget install --id Docker.DockerDesktop -e
+```
+
+Restart the PC, open Docker Desktop once and wait until it says the engine is running. Docker Desktop needs a virtualisation backend, which it sets up itself: on Windows 10/11 **Pro, Enterprise or Education** you can choose Hyper-V instead of WSL 2 in *Settings → General* (untick "Use the WSL 2 based engine"). On Windows **Home**, Docker Desktop always uses WSL 2 in the background, so if WSL is not allowed on your PC, use option B. Virtualisation must be enabled in the BIOS either way.
+
+**B. PostgreSQL installed directly (no Docker, no WSL)**
+
+```powershell
+winget install --id PostgreSQL.PostgreSQL.16 -e --override "--mode unattended --superpassword postgres --serverport 5432"
+$env:PGPASSWORD = "postgres"
+& "C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U postgres devtutor
+```
+
+This installs PostgreSQL 16 as a Windows service that starts automatically, with user `postgres` and password `postgres` (what `.env.example` expects), and creates the `devtutor` database. If you installed PostgreSQL before with a different password, change it in `DATABASE_URL` in `.env` instead. Option B has no Mailpit inbox, so emails are printed in the terminal (step 3).
+
+### 3. Get the code and configure it
+
+```powershell
+git clone https://github.com/iwhozaifa/scd-project.git
+cd scd-project
+npm install
+Copy-Item .env.example .env
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Open `.env` in Notepad (`notepad .env`) and paste the printed value as `AUTH_SECRET="..."`.
+**Option B only:** in the same file change `MAIL_TRANSPORT=mailpit` to `MAIL_TRANSPORT=log`. Verification and password-reset emails, with their links, are then printed in the terminal where `npm run dev` runs.
+
+### 4. Create the tables, load the data and start the app
+
+```powershell
+docker compose up -d          # option A only: starts PostgreSQL and Mailpit
+npx prisma migrate deploy
+npm run db:seed
+npm run db:seed-demo
+npm run dev
+```
+
+Open http://localhost:3000. Next time only `npm run dev` is needed (with option A, start Docker Desktop and run `docker compose up -d` first).
+
+### Tests on Windows
+
+```powershell
+npm run check
+```
+
+For integration tests, create a separate test database and point the tests at it:
+
+```powershell
+docker compose exec db psql -U postgres -c "CREATE DATABASE devtutor_test"      # option A
+& "C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U postgres devtutor_test  # option B (after $env:PGPASSWORD = "postgres")
+$env:TEST_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/devtutor_test"
+npm run test:integration
+```
+
+The browser (end-to-end) tests are written for Linux and macOS: their setup uses `bash`, so on Windows run them in WSL, Linux or macOS. The app and all other tests work on native Windows.
 
 Demo accounts (password `demo-password-123` for all of them):
 
