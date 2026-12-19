@@ -44,11 +44,11 @@ E2E_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/devtutor_e2e" np
 
 | Level | Count | What it covers |
 | --- | --- | --- |
-| Unit | 69 | Pure rules (grading, streaks, XP), HTTP helpers, every service using in-memory fake repositories |
-| Integration | 73 | Every API route, authentication, read models, transaction rollback |
+| Unit | 72 | Pure rules (grading, streaks, XP), HTTP helpers, every service using in-memory fake repositories |
+| Integration | 75 | Every API route, authentication, read models, transaction rollback, the server-side exam clock |
 | End to end | 3 | Sign up, log in, enroll → complete a day → pass a quiz → leaderboard |
 
-`npm run test:coverage` runs unit and integration tests together (needs `TEST_DATABASE_URL`) and fails below 82 % line coverage. It is currently 93.6 %.
+`npm run test:coverage` runs unit and integration tests together (needs `TEST_DATABASE_URL`) and fails below 82 % line coverage. It is currently 93.9 %.
 
 ## Project structure
 

@@ -173,6 +173,8 @@ classDiagram
     +completeProjectStep(userId, projectId, step)
   }
   class AssessmentService {
+    +startExam(userId, examId) secondsLeft
+    +examSecondsLeft(userId, examId)
     +submit(userId, Submission) SubmissionResult
   }
   class Gamification {
@@ -277,6 +279,8 @@ sequenceDiagram
 
 **Type-safe JSON columns.** Quiz options, badge triggers, task hints and project steps are JSON columns. Before, they were forced into shape with `as unknown as` casts, so bad data failed silently. Now they are parsed with Zod schemas (`src/lib/content-schemas.ts`), and bad data fails with a clear message naming the badge or project. The same module strips correct answers (`publicOptions`) before questions are sent to the browser.
 
+**Server-side exam clock.** Pressing "Start exam" stores the start time in an `ExamSession` row (one per learner and exam). On submit, the server works out the time spent from that row; the browser never reports it. A submission more than 60 seconds past the limit is refused with 409. The session is deleted in the same transaction as the attempt is saved, so a double click cannot save two attempts. Reloading the page shows "Continue exam" with the true time left, and the answers come back from the tab's `sessionStorage`. The browser timer counts down from the server's figure, so a wrong computer clock does not matter.
+
 **Local email.** Verification and password-reset emails are delivered to a local **Mailpit** inbox (`docker compose up` starts it at `http://localhost:8025`). The sender posts to Mailpit's HTTP API with the built-in `fetch`, so no extra package was needed.
 
 ## 6. User experience and accessibility
@@ -306,8 +310,8 @@ A UX audit against WCAG 2.2 and common usability rules led to these fixes:
 
 | Level | Tool | What is tested | Needs a database | Count |
 | --- | --- | --- | --- | --- |
-| Unit | Vitest | Pure helpers (grading, streaks, levels, XP rules, validation, env, CSP, mail senders), the HTTP helpers, and **every write service with in-memory fake repositories** | No | 69 |
-| Integration | Vitest + Postgres | Every API route end to end, auth flows, rate limits, audit log, read models for every page, **transaction rollback** | Yes (Docker) | 73 |
+| Unit | Vitest | Pure helpers (grading, streaks, levels, XP rules, validation, env, CSP, mail senders), the HTTP helpers, and **every write service with in-memory fake repositories** (with a controllable clock for exam timing) | No | 72 |
+| Integration | Vitest + Postgres | Every API route end to end, auth flows, rate limits, audit log, read models for every page, **transaction rollback**, the exam clock | Yes (Docker) | 75 |
 | End to end | Playwright (Chromium) | Sign up; log in (wrong then right password); enroll, complete day 1, pass its quiz at 100 %, appear on the leaderboard | Yes | 3 |
 
 Selected service test cases:
@@ -319,7 +323,9 @@ Selected service test cases:
 | Not enrolled | 403 "Not enrolled", nothing saved | `progressService.test.ts`, `enrollment.test.ts` |
 | Pass a quiz | Quiz XP = 50 + 2 per point above the pass mark (max +60) | `assessmentService.test.ts` |
 | Fail a quiz | Attempt saved, no XP | `assessmentService.test.ts` |
-| Exam time reported as 99,999 s | Clamped to the 60-minute limit | `assessmentService.test.ts` |
+| Exam submitted 754 s after starting | Attempt records 754 s, whatever the browser sends | `assessmentService.test.ts`, `api-routes.test.ts` |
+| Exam submitted after limit + 60 s, never started, or twice | 409, nothing saved | `assessmentService.test.ts`, `api-routes.test.ts` |
+| Page reloaded during an exam | Same clock resumes; an expired exam restarts fresh | `assessmentService.test.ts` |
 | Badge trigger met | Badge and its XP awarded once | `gamificationService.test.ts` |
 | Malformed badge JSON | Clear error naming the badge | `gamificationService.test.ts` |
 | XP write fails mid-transaction | Progress rolled back | `transactions.test.ts` |
@@ -327,7 +333,7 @@ Selected service test cases:
 
 ### 8.2 Results
 
-All 145 automated tests pass. Coverage over `src/lib`, `src/services`, `src/repositories` and `src/config` is **93.6 % of lines and 92.6 % of functions**, above the project's minimum of 82 %.
+All 150 automated tests pass. Coverage over `src/lib`, `src/services`, `src/repositories` and `src/config` is **93.9 % of lines and 92.8 % of functions**, above the project's minimum of 82 %.
 
 ### 8.3 Manual test checklist (demo rehearsal)
 
@@ -343,12 +349,13 @@ All 145 automated tests pass. Coverage over `src/lib`, `src/services`, `src/repo
 | 8 | Forgot password → open email in Mailpit → set new password | Old password stops working |
 | 9 | Log in as admin | Overview, users, analytics and audit log load |
 | 10 | Repeat 3–6 on a phone-sized window | Nothing cut off; all buttons reachable |
+| 11 | Start the practice exam, answer one question, reload | "Continue exam" with the time still running; the answer is still there |
 
 ## 9. Limitations
 
 - **Content.** Only two modules (14 days), one practice exam and two projects exist. The practice exam covers Kubernetes, which the current days do not teach yet.
-- **Exam timer.** The timer runs in the browser, and the server only clamps the reported time. Reloading the page restarts the exam.
-- **Large components.** `ExamPlayer.tsx` (about 370 lines) and the admin analytics page still mix data shaping with rendering.
+- **Exam answers on another device.** The clock is on the server, but answers in progress are kept only in the browser tab, so continuing on a different device starts with empty answers.
+- **Admin analytics page** still shapes some data inside the page instead of in `adminService`.
 - **Authentication code** (`src/lib/auth-actions.ts`, `tokens.ts`, `rate-limit.ts`, `audit.ts`) still queries the database directly. Auth.js needs a Prisma adapter, so these stay in `lib` as infrastructure; the layering rule applies to pages, components and services.
 - **Dev tooling advisory.** `npm audit` still reports one advisory in `effect`, a dependency of the Prisma command-line tool. It never handles user input, and the suggested fix would downgrade Prisma by a major version.
 - **E2E on Linux** needs the browser's system libraries (`sudo npx playwright install-deps chromium`).
@@ -357,8 +364,7 @@ All 145 automated tests pass. Coverage over `src/lib`, `src/services`, `src/repo
 
 - Restore the production deployment from tag `v1-production` (Terraform for EC2/RDS/ALB/WAF, SES email, CloudWatch alarms, restore drills) once there is a budget and a need.
 - Add the Docker, Kubernetes, CI/CD and cloud modules the platform was designed for (JSON content only).
-- Move exam timing to the server (store the start time and reject late submissions).
-- Split `ExamPlayer` into a state hook and display components, as was done for the profile page.
+- Save exam answers on the server as they are given, so an exam can be continued on another device.
 - Browser-based content editing for admins.
 
 ---
@@ -380,6 +386,10 @@ All 145 automated tests pass. Coverage over `src/lib`, `src/services`, `src/repo
 | Mailpit sender uses `fetch`, not an SMTP library | No new dependency for about 10 lines |
 | Keep email verification, password reset, export, deletion | Working, tested features. With a local inbox they demo well and show security thinking |
 | Delete `/api/health/ready`, keep `/api/health` | The `ready` path only served the AWS load balancer; Playwright still waits on `/api/health` |
+| Exam clock on the server (`ExamSession` table) | A browser-reported time can be faked and reloading reset the exam. One small table fixes both and also blocks double submission |
+| "Start exam" screen before the clock runs | Otherwise just opening the page would start the clock |
+| Split `ExamPlayer` into intro, question grid, confirm dialog and timer | Each file has one job; the player went from about 370 lines to 330, with the rest in four focused components |
+| `allowScripts` in `package.json` | npm 11 blocks dependency install scripts until approved; approving the four the project needs (Prisma engines, esbuild, the lint resolver) removes the warning on a fresh install |
 | Upgrade Next.js 16.4.0 → 16.5.3 despite pinning | Critical published advisories (remote code execution, denial of service) affect features the app uses |
 | Trim end-to-end tests to 3 flows | They are slow and need a browser. Their other cases are covered by integration tests, and the 3 flows prove the core journey |
 | Raise the coverage scope to services and repositories | Moving code out of pages made it measurable; the floor stays at 82 % and is exceeded |

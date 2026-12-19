@@ -5,6 +5,7 @@ import { requirePageUser } from "@/lib/current-user";
 import { ExamPlayer } from "@/components/exam/ExamPlayer";
 import { EnrollPrompt } from "@/components/EnrollPrompt";
 import { formatDuration } from "@/lib/utils";
+import { assessmentService } from "@/services/assessmentService";
 import { getExamPage } from "@/services/catalogService";
 
 interface ExamPageProps {
@@ -19,6 +20,7 @@ export default async function ExamPage({ params }: ExamPageProps) {
 
   const { subject, enrolled, previousAttempts, exam: examData } = page;
   const exam = { ...examData, certification: { ...page.certification, subject } };
+  const secondsLeft = enrolled ? await assessmentService.examSecondsLeft(user.id, examData.id) : null;
   const formatTime = formatDuration;
   return (
     <div className="space-y-8">
@@ -43,7 +45,7 @@ export default async function ExamPage({ params }: ExamPageProps) {
 
       {/* Exam Player */}
       {enrolled ? (
-        <ExamPlayer exam={examData} subjectSlug={subjectSlug} />
+        <ExamPlayer exam={examData} subjectSlug={subjectSlug} secondsLeft={secondsLeft} />
       ) : (
         <EnrollPrompt subjectId={exam.certification.subject.id} subjectSlug={subjectSlug} />
       )}

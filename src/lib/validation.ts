@@ -11,12 +11,8 @@ const answers = z
   )
   .max(500);
 
-export const quizSubmitSchema = z.object({ answers });
-
-export const examSubmitSchema = z.object({
-  answers,
-  timeSpent: z.number().int().min(0).max(24 * 60 * 60).default(0),
-});
+/** Body of a quiz or exam submission. Exam time is measured by the server, not sent. */
+export const submitAnswersSchema = z.object({ answers });
 
 export const dayProgressSchema = z.object({
   dayId: id,

@@ -4,6 +4,7 @@ import { POST as dayProgress } from "@/app/api/progress/day/route";
 import { POST as enroll } from "@/app/api/enrollments/route";
 import { POST as submitQuiz } from "@/app/api/quizzes/[quizId]/submit/route";
 import { POST as submitExam } from "@/app/api/exams/[examId]/submit/route";
+import { POST as startExam } from "@/app/api/exams/[examId]/start/route";
 import { POST as submitTask } from "@/app/api/tasks/[taskId]/submit/route";
 import { POST as projectProgress } from "@/app/api/projects/[projectId]/progress/route";
 import { GET as subjects } from "@/app/api/subjects/route";
@@ -123,22 +124,51 @@ describe("POST /api/quizzes/[quizId]/submit", () => {
   });
 });
 
-describe("POST /api/exams/[examId]/submit", () => {
-  it("awards exam XP once and clamps timeSpent to the time limit", async () => {
+describe("POST /api/exams/[examId]/start and submit", () => {
+  const submit = (c: Awaited<ReturnType<typeof createCurriculum>>) =>
+    submitExam(jsonRequest("/x", { answers: allCorrect(c.exam.questions), timeSpent: 1 }), params({ examId: c.exam.id }));
+  const start = (examId: string) => startExam(jsonRequest("/x", {}), params({ examId }));
+
+  it("measures time on the server, awards exam XP once, and ends the session", async () => {
     const { c, user } = await enrolledLearner();
-    const results = [];
-    for (let i = 0; i < 2; i++) {
-      const res = await submitExam(
-        jsonRequest("/x", { answers: allCorrect(c.exam.questions), timeSpent: 86_400 }),
-        params({ examId: c.exam.id })
-      );
-      expect(res.status).toBe(200);
-      results.push(await res.json());
-    }
-    expect(results[0].gamification.xpAwarded).toBeGreaterThan(0);
-    expect(results[1].gamification.xpAwarded).toBe(0);
+    expect(await (await start(c.exam.id)).json()).toEqual({ secondsLeft: c.exam.timeLimit * 60 });
+    // Pretend the learner started 10 minutes ago; the client-sent timeSpent is ignored
+    await db.examSession.update({
+      where: { userId_examId: { userId: user.id, examId: c.exam.id } },
+      data: { startedAt: new Date(Date.now() - 600_000) },
+    });
+    const first = await submit(c);
+    expect(first.status).toBe(200);
+    expect((await first.json()).gamification.xpAwarded).toBeGreaterThan(0);
     const attempt = await db.examAttempt.findFirstOrThrow({ where: { userId: user.id } });
-    expect(attempt.timeSpent).toBe(c.exam.timeLimit * 60);
+    expect(attempt.timeSpent).toBeGreaterThanOrEqual(600);
+    expect(attempt.timeSpent).toBeLessThan(620);
+
+    // Submitting again without starting is refused; a new run awards no XP a second time
+    expect((await submit(c)).status).toBe(409);
+    await start(c.exam.id);
+    expect((await (await submit(c)).json()).gamification.xpAwarded).toBe(0);
+  });
+
+  it("refuses a submission after the time limit and saves nothing", async () => {
+    const { c, user } = await enrolledLearner();
+    await start(c.exam.id);
+    await db.examSession.update({
+      where: { userId_examId: { userId: user.id, examId: c.exam.id } },
+      data: { startedAt: new Date(Date.now() - (c.exam.timeLimit * 60 + 120) * 1000) },
+    });
+    const res = await submit(c);
+    expect(res.status).toBe(409);
+    expect(await db.examAttempt.count({ where: { userId: user.id } })).toBe(0);
+    // Starting again gives a fresh, full clock
+    expect((await (await start(c.exam.id)).json()).secondsLeft).toBe(c.exam.timeLimit * 60);
+  });
+
+  it("403s starting an exam without enrolment", async () => {
+    const c = await createCurriculum();
+    const user = await createUser();
+    asUser(user.id);
+    expect((await start(c.exam.id)).status).toBe(403);
   });
 });
 

@@ -30,6 +30,7 @@ export function createFakeRepositories(content: FakeContent = {}, enrolled: [str
     projectProgress: new Map<string, { currentStep: number; complete: boolean }>(),
     quizAttempts: [] as Row[],
     examAttempts: [] as Row[],
+    examSessions: new Map<string, Date>(),
     userBadges: new Set<string>(),
     stats: new Map<string, number>(),
   };
@@ -61,6 +62,11 @@ export function createFakeRepositories(content: FakeContent = {}, enrolled: [str
       },
       createQuizAttempt: async (data: Row) => state.quizAttempts.push(data),
       createExamAttempt: async (data: Row) => state.examAttempts.push(data),
+      examStartedAt: async (userId: string, examId: string) => state.examSessions.get(`${userId}:${examId}`) ?? null,
+      startExamSession: async (userId: string, examId: string, at: Date) => {
+        state.examSessions.set(`${userId}:${examId}`, at);
+      },
+      endExamSession: async (userId: string, examId: string) => state.examSessions.delete(`${userId}:${examId}`),
     },
     gamification: {
       addXpOnce: async (e: { userId: string; source: string; sourceId: string; amount: number }) => {

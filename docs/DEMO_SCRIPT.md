@@ -19,7 +19,7 @@
 | 3:00 | Log out, **Forgot password**, open Mailpit | "Emails go to a local inbox, so the whole flow works offline." |
 | 3:20 | Log in as `admin@devops-tutor.local` → `/admin`, Users, Audit | "Admin is a database role. Looking at learner data is itself written to the audit log." |
 | 3:45 | Editor: old route vs new 10-line route | "Before: 73 lines doing HTTP, SQL, XP and streak rules. After: the route only does HTTP and calls a service; the service applies the rules; repositories are the only code that touches the database. ESLint fails the build if a page imports the database." |
-| 4:30 | Terminal: `npm run check` | "69 unit tests run in under a second with no database, because services take fake repositories. 73 integration tests and 3 browser tests cover the rest, including one that proves the transaction rolls back." |
+| 4:30 | Terminal: `npm run check` | "72 unit tests run in under a second with no database, because services take fake repositories. 75 integration tests and 3 browser tests cover the rest, including one that proves the transaction rolls back." |
 
 ## Likely viva questions
 
@@ -28,4 +28,5 @@
 - **What if awarding XP fails?** The transaction rolls back the saved progress too. `tests/integration/transactions.test.ts` proves it, and its control case shows what happens without the transaction.
 - **How would you add a new subject?** Drop a JSON folder into `prisma/seed/subjects/` and reseed. No code changes (Open/Closed).
 - **Where is the Strategy pattern?** The email senders: `mailpit`, `file` and `log` share one interface and are picked by configuration.
-- **What would you do with more time?** Server-side exam timing, split `ExamPlayer`, more modules, and redeploy the AWS setup preserved in tag `v1-production`.
+- **How is the exam time limit enforced?** The server stores the start time and computes the time spent itself; a late or repeated submission gets 409. Reloading resumes the same clock.
+- **What would you do with more time?** Save exam answers on the server, more modules, and redeploy the AWS setup preserved in tag `v1-production`.
