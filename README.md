@@ -4,17 +4,79 @@ A gamified learning platform for the DevOps foundations. Learners enroll, work t
 
 Built with Next.js 16, TypeScript, PostgreSQL and Prisma, structured in three layers (pages and routes → services → repositories). The design, diagrams and test plan are in **[docs/REPORT.md](docs/REPORT.md)**.
 
-## Run it locally
+## What you need
 
-You need Node.js 20.9 or newer and Docker. No cloud account is required.
+| Software | Version | Why |
+| --- | --- | --- |
+| Git | any | Download the code |
+| Node.js | 20.9 or newer (22 recommended) | Runs the app, includes `npm` |
+| Docker (with Docker Compose) | any recent | Runs PostgreSQL and the Mailpit email inbox, so nothing else has to be installed |
+
+No cloud account, API key or paid service is needed. Ports 3000 (app), 5432 (database) and 8025 (email inbox) must be free.
+
+### Install the software
+
+**Ubuntu / Debian / WSL2**
 
 ```bash
-npm install                     # also generates the Prisma client
-cp .env.example .env            # then set AUTH_SECRET to the output of: openssl rand -base64 32
-docker compose up -d            # Postgres on :5432, Mailpit email inbox on :8025
-npx prisma migrate deploy && npm run db:seed && npm run db:seed-demo
-npm run dev                     # http://localhost:3000
+sudo apt update && sudo apt install -y git curl
+# Node.js 22 through nvm (no sudo needed for npm afterwards)
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.nvm/nvm.sh && nvm install 22
+# Docker Engine + Compose plugin
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER     # then log out and back in (or run: newgrp docker)
 ```
+
+On Windows with WSL2 you can instead install Docker Desktop on Windows and turn on *Settings → Resources → WSL integration*.
+
+**macOS** (with [Homebrew](https://brew.sh))
+
+```bash
+brew install git node@22
+brew install --cask docker        # then open Docker Desktop once so the engine starts
+```
+
+**Windows** (PowerShell)
+
+```powershell
+winget install --id Git.Git -e
+winget install --id OpenJS.NodeJS.LTS -e
+winget install --id Docker.DockerDesktop -e   # restart, then start Docker Desktop
+```
+
+Check everything is installed:
+
+```bash
+git --version && node --version && npm --version && docker compose version
+```
+
+## Run it
+
+```bash
+git clone https://github.com/iwhozaifa/scd-project.git
+cd scd-project
+npm install                       # installs packages and generates the Prisma client
+cp .env.example .env              # Windows PowerShell: copy .env.example .env
+```
+
+Open `.env` and replace the `AUTH_SECRET` value with a random secret. This prints one (works on every OS):
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Then start the database and email inbox, create the tables, load the course and the demo accounts, and start the app:
+
+```bash
+docker compose up -d              # PostgreSQL on :5432, Mailpit inbox on :8025
+npx prisma migrate deploy         # create the database tables
+npm run db:seed                   # load the course content
+npm run db:seed-demo              # create the demo accounts below
+npm run dev                       # open http://localhost:3000
+```
+
+Next time, only `docker compose up -d` and `npm run dev` are needed. To stop: press Ctrl+C, then `docker compose down` (the data is kept; `docker compose down -v` deletes it).
 
 Demo accounts (password `demo-password-123` for all of them):
 
@@ -88,7 +150,7 @@ Content is data, not code. Add a folder under `prisma/seed/subjects/` (copy the 
 
 ## History
 
-The production AWS deployment from earlier in the project (Terraform, CI/CD, monitoring, backup drills) is preserved in the Git tag `v1-production`; see the report's "Scope" and "Future work" sections.
+The production AWS deployment from earlier in the project (Terraform, CI/CD, monitoring, backup drills) is not part of this repository; it is kept in the team's original repository under the tag `v1-production`. See the report's "Scope" and "Future work" sections.
 
 ## License
 

@@ -41,7 +41,7 @@ The goals for the semester were:
 | Admin overview, user search, analytics, audit log | Content editing in the browser (content is edited as JSON) |
 | Data export and account deletion | Mobile apps |
 
-**Scope decision.** An earlier version of the project also had production AWS infrastructure: about 2,600 lines of Terraform, deployment scripts and GitHub workflows for EC2, RDS, a load balancer, a firewall, CloudWatch alarms, Amazon SES and a monthly backup-restore drill. None of it could be run or marked on a lab PC, it cost money, and it hid the code this course is about. It was removed from the main branch. The full version remains in Git under the tag `v1-production` and is listed under future work.
+**Scope decision.** An earlier version of the project also had production AWS infrastructure: about 2,600 lines of Terraform, deployment scripts and GitHub workflows for EC2, RDS, a load balancer, a firewall, CloudWatch alarms, Amazon SES and a monthly backup-restore drill. None of it could be run or marked on a lab PC, it cost money, and it hid the code this course is about. It was removed from the main branch. The full version is kept in the team's original repository under the tag `v1-production` and is listed under future work.
 
 ## 3. Technology
 
@@ -373,7 +373,7 @@ All 150 automated tests pass. Coverage over `src/lib`, `src/services`, `src/repo
 
 | Decision | Justification |
 | --- | --- |
-| Remove AWS infrastructure from the main branch (kept in tag `v1-production`) | Cannot be run or marked on a lab PC, costs money, and is not software construction. Keeping it in Git preserves the work |
+| Remove AWS infrastructure (kept in the original repository, tag `v1-production`) | Cannot be run or marked on a lab PC, costs money, and is not software construction. Keeping it in Git preserves the work |
 | Keep Next.js, Prisma, Auth.js, Tailwind | The app is built on them; replacing any of them is a rewrite with no learning gain |
 | Three layers with a lint rule | Layering is a core course topic, and a rule makes it verifiable instead of a convention |
 | Repositories built from a client (`createRepositories(client)`) | One shape works both outside and inside a transaction, so transactions need no special code |

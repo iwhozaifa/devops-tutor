@@ -4,7 +4,7 @@
 - Run `docker compose up -d` and `npm run db:seed-demo` (this resets the demo accounts).
 - Run `npm run build && npm start`, or `npm run dev`.
 - Open three tabs: the app at http://localhost:3000, Mailpit at http://localhost:8025, and `src/app/api/progress/day/route.ts` in your editor.
-- Have `git show v1-production:src/app/api/progress/day/route.ts` ready in a terminal.
+- In the team's original repository, have `git show v1-production:src/app/api/progress/day/route.ts` ready in a terminal (otherwise quote the before/after line counts from report section 4.1).
 
 | Time | Do | Say |
 | --- | --- | --- |
