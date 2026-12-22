@@ -9,6 +9,6 @@ export const POST = handleRoute("POST /api/projects/:id/progress", async (reques
   const userId = await requireUser();
   const { stepCompleted } = await readBody(request, projectProgressSchema);
   const { projectId } = await params;
-  const { progress, projectComplete } = await progressService.completeProjectStep(userId, projectId, stepCompleted);
-  return NextResponse.json({ success: true, progress, projectComplete });
+  const { progress, projectComplete, xpAwarded } = await progressService.completeProjectStep(userId, projectId, stepCompleted);
+  return NextResponse.json({ success: true, progress, projectComplete, xpAwarded });
 });

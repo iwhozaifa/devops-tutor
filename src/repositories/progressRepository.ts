@@ -54,6 +54,13 @@ export function progressRepository(client: DbClient) {
       return client.dayProgress.count({ where: { userId, status: "COMPLETED" } });
     },
 
+    /** Days of the subject the learner has not completed yet. */
+    countIncompleteDays(userId: string, subjectId: string) {
+      return client.day.count({
+        where: { module: { subjectId }, progress: { none: { userId, status: "COMPLETED" } } },
+      });
+    },
+
     upsertTaskSubmission(userId: string, taskId: string, status: TaskStatus, notes: string | null) {
       return client.taskSubmission.upsert({
         where: { userId_taskId: { userId, taskId } },

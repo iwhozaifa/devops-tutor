@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useGamification } from "@/components/gamification/GamificationProvider";
 import {
   CheckCircle2,
   Circle,
@@ -58,6 +60,8 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const { showXpGain } = useGamification();
 
   const currentStep = steps[currentStepIndex];
   const isStepCompleted = currentStepIndex < completedSteps;
@@ -81,6 +85,9 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
         setError(data.error ?? "Could not save this step. Please try again.");
       } else {
         setError(null);
+        if (data.xpAwarded > 0) showXpGain(data.xpAwarded);
+        // Refresh the server-rendered XP bar and level
+        router.refresh();
         const newCompleted = Math.max(completedSteps, currentStepIndex + 1);
         setCompletedSteps(newCompleted);
         if (data.projectComplete) {
@@ -117,7 +124,7 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
             rel="noopener noreferrer"
             className="text-sm text-primary underline hover:no-underline"
           >
-            View Repository
+            View starter repository
           </a>
         )}
       </div>

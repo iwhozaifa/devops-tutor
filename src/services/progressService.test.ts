@@ -59,8 +59,19 @@ describe("progressService.submitTask", () => {
 });
 
 describe("progressService.completeProjectStep", () => {
+  // Projects unlock once every lesson of the subject is done
+  function setupUnlocked() {
+    const fakes = setup();
+    fakes.state.dayProgress.set("u1:day1", { status: "COMPLETED", completedAt: now });
+    return fakes;
+  }
+
+  it("refuses with 403 while a lesson is not completed", async () => {
+    await expect(setup().service.completeProjectStep("u1", "p1", 0)).rejects.toMatchObject({ status: 403 });
+  });
+
   it("awards step XP per step and the project XP when the last step is done", async () => {
-    const { service, state } = setup();
+    const { service, state } = setupUnlocked();
     for (const step of [0, 1]) expect((await service.completeProjectStep("u1", "p1", step)).projectComplete).toBe(false);
     expect((await service.completeProjectStep("u1", "p1", 2)).projectComplete).toBe(true);
 
@@ -69,14 +80,14 @@ describe("progressService.completeProjectStep", () => {
   });
 
   it("never moves progress backwards", async () => {
-    const { service, state } = setup();
+    const { service, state } = setupUnlocked();
     await service.completeProjectStep("u1", "p1", 1);
     await service.completeProjectStep("u1", "p1", 0);
     expect(state.projectProgress.get("u1:p1")?.currentStep).toBe(2);
   });
 
   it("rejects a step past the end with 400", async () => {
-    await expect(setup().service.completeProjectStep("u1", "p1", 3)).rejects.toMatchObject({ status: 400 });
+    await expect(setupUnlocked().service.completeProjectStep("u1", "p1", 3)).rejects.toMatchObject({ status: 400 });
   });
 });
 

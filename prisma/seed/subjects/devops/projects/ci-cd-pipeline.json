@@ -3,7 +3,7 @@
   "description": "Create a complete CI/CD pipeline that automatically tests, builds, and deploys a simple web application using GitHub Actions. You'll learn to write workflows, run tests, build Docker images, and deploy to a staging environment.",
   "difficulty": "BEGINNER",
   "xpReward": 500,
-  "repoUrl": "https://github.com/skills/continuous-integration",
+  "repoUrl": "https://github.com/skills/test-with-actions",
   "steps": [
     {
       "stepNumber": 1,

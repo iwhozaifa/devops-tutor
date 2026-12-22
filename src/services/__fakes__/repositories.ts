@@ -55,6 +55,8 @@ export function createFakeRepositories(content: FakeContent = {}, enrolled: [str
         return { userId, dayId, status, completedAt };
       },
       upsertTaskSubmission: async (userId: string, taskId: string, status: string, notes: string | null) => ({ userId, taskId, status, notes }),
+      countIncompleteDays: async (userId: string, subjectId: string) =>
+        (content.days ?? []).filter((d) => d.subjectId === subjectId && state.dayProgress.get(`${userId}:${d.id}`)?.status !== "COMPLETED").length,
       findProjectProgress: async (userId: string, projectId: string) => state.projectProgress.get(`${userId}:${projectId}`) ?? null,
       upsertProjectProgress: async (userId: string, projectId: string, currentStep: number, complete: boolean) => {
         state.projectProgress.set(`${userId}:${projectId}`, { currentStep, complete });

@@ -193,5 +193,6 @@ export async function getProjectPage(slug: string, projectId: string, userId?: s
     project,
     steps: parseJsonColumn(projectStepsSchema, project.steps, `steps of project ${project.id}`),
     progress: userId ? await progress.findProjectProgress(userId, projectId) : null,
+    lessonsLeft: userId ? await progress.countIncompleteDays(userId, subject.id) : 0,
   };
 }

@@ -1,7 +1,7 @@
 import type { ProgressStatus, TaskStatus } from "@/generated/prisma/client";
 import { XP_RULES } from "@/config/xpRules";
 import { parseJsonColumn, projectStepsSchema } from "@/lib/content-schemas";
-import { badRequest, notEnrolled, notFound } from "@/lib/errors";
+import { AppError, badRequest, notEnrolled, notFound } from "@/lib/errors";
 import { inTransaction, repositories, type Repositories, type UnitOfWork } from "@/repositories";
 import { gamification } from "./gamificationService";
 
@@ -66,6 +66,9 @@ export function createProgressService({ repos, inTransaction, now = () => new Da
       const project = await repos.content.findPublishedProject(projectId);
       if (!project) throw notFound("Project");
       await assertEnrolled(repos, userId, project.subjectId);
+      if ((await repos.progress.countIncompleteDays(userId, project.subjectId)) > 0) {
+        throw new AppError(403, "Complete all lessons in this course before starting its projects.");
+      }
 
       const steps = parseJsonColumn(projectStepsSchema, project.steps, `steps of project ${project.id}`);
       if (stepCompleted >= steps.length) throw badRequest("Invalid step number");
@@ -77,7 +80,7 @@ export function createProgressService({ repos, inTransaction, now = () => new Da
         const progress = await tx.progress.upsertProjectProgress(userId, projectId, currentStep, projectComplete);
 
         const rules = gamification(tx);
-        await rules.awardXp(
+        let xpAwarded = await rules.awardXp(
           userId,
           "PROJECT_STEP",
           `${projectId}-step-${stepCompleted}`,
@@ -85,9 +88,9 @@ export function createProgressService({ repos, inTransaction, now = () => new Da
           `Completed step ${stepCompleted + 1}: ${steps[stepCompleted].title}`
         );
         if (projectComplete) {
-          await rules.awardXp(userId, "PROJECT_COMPLETE", projectId, project.xpReward, `Completed project: ${project.title}`);
+          xpAwarded += await rules.awardXp(userId, "PROJECT_COMPLETE", projectId, project.xpReward, `Completed project: ${project.title}`);
         }
-        return { progress, projectComplete };
+        return { progress, projectComplete, xpAwarded };
       });
     },
   };

@@ -72,7 +72,8 @@ interface SubmitResult {
 export function ExamPlayer({ exam, subjectSlug, secondsLeft: runningSecondsLeft }: ExamPlayerProps) {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [resumable, setResumable] = useState(runningSecondsLeft);
-  const [starting, setStarting] = useState(false);
+  // A reload of a running exam resumes it straight away (see the effect below)
+  const [starting, setStarting] = useState(runningSecondsLeft !== null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
@@ -86,9 +87,13 @@ export function ExamPlayer({ exam, subjectSlug, secondsLeft: runningSecondsLeft 
     sessionStorage.setItem(storageKey(exam.id), JSON.stringify({ answers, flagged: [...flagged] } satisfies Saved));
   }, [answers, flagged, secondsLeft, result, exam.id]);
 
-  async function handleStart() {
+  function handleStart() {
     setStarting(true);
     setError(null);
+    start();
+  }
+
+  async function start() {
     try {
       const res = await fetch(`/api/exams/${exam.id}/start`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
@@ -96,8 +101,8 @@ export function ExamPlayer({ exam, subjectSlug, secondsLeft: runningSecondsLeft 
         setError(data.error ?? "Could not start the exam. Please try again.");
         return;
       }
-      // Less than the full limit means the server resumed a running exam: restore this tab's answers
-      const saved = data.secondsLeft < exam.timeLimit * 60 ? loadSaved(exam.id) : null;
+      // Resuming a running exam: restore this tab's answers
+      const saved = resumable !== null ? loadSaved(exam.id) : null;
       if (!saved) sessionStorage.removeItem(storageKey(exam.id));
       setAnswers(saved?.answers ?? {});
       setFlagged(new Set(saved?.flagged ?? []));
@@ -108,6 +113,11 @@ export function ExamPlayer({ exam, subjectSlug, secondsLeft: runningSecondsLeft 
       setStarting(false);
     }
   }
+
+  useEffect(() => {
+    if (runningSecondsLeft !== null) start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
 
   const question = exam.questions[currentIndex];
   const answeredCount = Object.keys(answers).filter(

@@ -12,7 +12,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   const { subjectSlug, projectId } = await params;
   const page = await getProjectPage(subjectSlug, projectId, (await currentUser())?.id);
   if (!page) notFound();
-  const { subject, project, steps, progress } = page;
+  const { subject, project, steps, progress, lessonsLeft } = page;
   return (
     <div className="space-y-8">
       {/* Breadcrumb */}
@@ -40,7 +40,17 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         <p className="mt-2 text-muted-foreground">{project.description}</p>
       </div>
 
-      {/* Project viewer */}
+      {lessonsLeft > 0 ? (
+        <section className="space-y-3 rounded-lg border bg-card p-6 shadow-sm">
+          <h2 className="text-lg font-semibold">This project is locked</h2>
+          <p className="text-sm text-muted-foreground">
+            Finish the {lessonsLeft} remaining {lessonsLeft === 1 ? "lesson" : "lessons"} of {subject.title} first.
+          </p>
+          <Link href={`/subjects/${subjectSlug}`} className="text-sm font-medium text-primary underline hover:no-underline">
+            Go to lessons
+          </Link>
+        </section>
+      ) : (
       <ProjectViewer
         project={{
           id: project.id,
@@ -58,6 +68,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
             : null
         }
       />
+      )}
     </div>
   );
 }
