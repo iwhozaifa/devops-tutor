@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { currentUser } from "@/lib/current-user";
 import { ProjectViewer } from "@/components/projects/ProjectViewer";
+import { getProjectPage } from "@/services/catalogService";
 
 interface ProjectPageProps {
   params: Promise<{ subjectSlug: string; projectId: string }>;
@@ -10,38 +10,9 @@ interface ProjectPageProps {
 
 export default async function ProjectPage({ params }: ProjectPageProps) {
   const { subjectSlug, projectId } = await params;
-
-  const subject = await db.subject.findUnique({
-    where: { slug: subjectSlug, isPublished: true },
-  });
-
-  if (!subject) notFound();
-
-  const project = await db.project.findUnique({
-    where: { id: projectId },
-  });
-
-  if (!project || project.subjectId !== subject.id) notFound();
-
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  let progress = null;
-  if (userId) {
-    progress = await db.projectProgress.findUnique({
-      where: {
-        userId_projectId: { userId, projectId },
-      },
-    });
-  }
-
-  const steps = (project.steps as Array<{
-    stepNumber: number;
-    title: string;
-    description: string;
-    checkpoints: string[];
-  }>) || [];
-
+  const page = await getProjectPage(subjectSlug, projectId, (await currentUser())?.id);
+  if (!page) notFound();
+  const { subject, project, steps, progress, lessonsLeft } = page;
   return (
     <div className="space-y-8">
       {/* Breadcrumb */}
@@ -69,7 +40,17 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         <p className="mt-2 text-muted-foreground">{project.description}</p>
       </div>
 
-      {/* Project viewer */}
+      {lessonsLeft > 0 ? (
+        <section className="space-y-3 rounded-lg border bg-card p-6 shadow-sm">
+          <h2 className="text-lg font-semibold">This project is locked</h2>
+          <p className="text-sm text-muted-foreground">
+            Finish the {lessonsLeft} remaining {lessonsLeft === 1 ? "lesson" : "lessons"} of {subject.title} first.
+          </p>
+          <Link href={`/subjects/${subjectSlug}`} className="text-sm font-medium text-primary underline hover:no-underline">
+            Go to lessons
+          </Link>
+        </section>
+      ) : (
       <ProjectViewer
         project={{
           id: project.id,
@@ -82,11 +63,12 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           progress
             ? {
                 currentStep: progress.currentStep,
-                status: progress.status as "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED",
+                status: progress.status,
               }
             : null
         }
       />
+      )}
     </div>
   );
 }

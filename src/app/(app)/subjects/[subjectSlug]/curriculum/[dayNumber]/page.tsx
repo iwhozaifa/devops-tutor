@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { currentUser } from "@/lib/current-user";
 import { Button } from "@/components/ui/button";
 import { ResourceList } from "@/components/curriculum/ResourceList";
 import { DayCompleteButton } from "@/components/curriculum/DayCompleteButton";
 import { TaskCard } from "@/components/curriculum/TaskCard";
 import { EnrollPrompt } from "@/components/EnrollPrompt";
-import { isEnrolled } from "@/lib/enrollment";
+import { getDayPage } from "@/services/catalogService";
 
 interface DayPageProps {
   params: Promise<{ subjectSlug: string; dayNumber: string }>;
@@ -19,74 +18,11 @@ export default async function DayPage({ params }: DayPageProps) {
   const dayNumber = parseInt(dayNumStr, 10);
   if (isNaN(dayNumber)) notFound();
 
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  const subject = await db.subject.findUnique({
-    where: { slug: subjectSlug, isPublished: true },
-    include: {
-      modules: {
-        include: {
-          days: {
-            orderBy: { dayNumber: "asc" },
-          },
-        },
-        orderBy: { sortOrder: "asc" },
-      },
-    },
-  });
-
-  if (!subject) notFound();
-  const enrolled = userId ? await isEnrolled(userId, subject.id) : false;
-
-  // Flatten all days to find current, prev, next
-  const allDays = subject.modules.flatMap((m) =>
-    m.days.map((d) => ({ ...d, moduleTitle: m.title }))
-  );
-  const currentIndex = allDays.findIndex((d) => d.dayNumber === dayNumber);
-  if (currentIndex === -1) notFound();
-
-  const currentDay = allDays[currentIndex];
-  const prevDay = currentIndex > 0 ? allDays[currentIndex - 1] : null;
-  const nextDay =
-    currentIndex < allDays.length - 1 ? allDays[currentIndex + 1] : null;
-
-  // Fetch full day data with relations
-  const day = await db.day.findUnique({
-    where: { id: currentDay.id },
-    include: {
-      resources: { orderBy: { sortOrder: "asc" } },
-      quizzes: { orderBy: { sortOrder: "asc" } },
-      tasks: { orderBy: { sortOrder: "asc" } },
-      progress: userId ? { where: { userId } } : false,
-    },
-  });
-
-  if (!day) notFound();
-
-  // Fetch task submissions for current user
-  const taskSubmissions: Record<string, { id: string; status: string; notes: string | null; submittedAt: Date }> = {};
-  if (userId && day.tasks.length > 0) {
-    const submissions = await db.taskSubmission.findMany({
-      where: {
-        userId,
-        taskId: { in: day.tasks.map((t) => t.id) },
-      },
-    });
-    for (const sub of submissions) {
-      taskSubmissions[sub.taskId] = {
-        id: sub.id,
-        status: sub.status,
-        notes: sub.notes,
-        submittedAt: sub.submittedAt,
-      };
-    }
-  }
-
-  const progress =
-    "progress" in day && Array.isArray(day.progress) ? day.progress[0] : null;
-  const isCompleted = progress?.status === "COMPLETED";
-
+  const userId = (await currentUser())?.id;
+  const page = await getDayPage(subjectSlug, dayNumber, userId);
+  if (!page) notFound();
+  const { subject, day, enrolled, prevDay, nextDay, isCompleted, taskSubmissions } = page;
+  const currentDay = { moduleTitle: page.moduleTitle };
   return (
     <div className="space-y-8">
       {/* Breadcrumb */}
@@ -164,14 +100,14 @@ export default async function DayPage({ params }: DayPageProps) {
                   description: task.description,
                   difficulty: task.difficulty,
                   xpReward: task.xpReward,
-                  hints: task.hints as string[] | null,
+                  hints: task.hints,
                   solution: task.solution,
                 }}
                 submission={
                   taskSubmissions[task.id]
                     ? {
                         id: taskSubmissions[task.id].id,
-                        status: taskSubmissions[task.id].status as "ATTEMPTED" | "COMPLETED" | "SKIPPED",
+                        status: taskSubmissions[task.id].status,
                         notes: taskSubmissions[task.id].notes,
                         submittedAt: taskSubmissions[task.id].submittedAt,
                       }

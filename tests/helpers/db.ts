@@ -13,6 +13,7 @@ const TABLES = [
   "ProjectProgress",
   "TaskSubmission",
   "ExamAttempt",
+  "ExamSession",
   "QuizAttempt",
   "DayProgress",
   "Enrollment",

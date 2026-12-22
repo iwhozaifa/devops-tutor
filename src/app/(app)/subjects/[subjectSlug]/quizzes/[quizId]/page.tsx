@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Trophy, Clock } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { requirePageUser } from "@/lib/current-user";
 import { QuizPlayer } from "@/components/quiz/QuizPlayer";
 import { EnrollPrompt } from "@/components/EnrollPrompt";
-import { isEnrolled } from "@/lib/enrollment";
+import { getQuizPage } from "@/services/catalogService";
 
 interface QuizPageProps {
   params: Promise<{ subjectSlug: string; quizId: string }>;
@@ -13,65 +12,12 @@ interface QuizPageProps {
 
 export default async function QuizPage({ params }: QuizPageProps) {
   const { subjectSlug, quizId } = await params;
-  const session = await auth();
+  const user = await requirePageUser();
+  const page = await getQuizPage(subjectSlug, quizId, user.id);
+  if (!page) notFound();
 
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const quiz = await db.quiz.findUnique({
-    where: { id: quizId },
-    include: {
-      questions: { orderBy: { sortOrder: "asc" } },
-      day: {
-        include: {
-          module: {
-            include: {
-              subject: true,
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (
-    !quiz ||
-    quiz.day.module.subject.slug !== subjectSlug ||
-    !quiz.day.module.subject.isPublished
-  ) {
-    notFound();
-  }
-
-  const previousAttempts = await db.quizAttempt.findMany({
-    where: { userId: session.user.id, quizId },
-    orderBy: { completedAt: "desc" },
-    take: 5,
-  });
-
-  const subject = quiz.day.module.subject;
-  const quizModule = quiz.day.module;
-  const day = quiz.day;
-
-  // Prepare quiz data for client (strip isCorrect from options)
-  const quizData = {
-    id: quiz.id,
-    title: quiz.title,
-    passingScore: quiz.passingScore,
-    dayId: quiz.dayId,
-    questions: quiz.questions.map((q) => ({
-      id: q.id,
-      questionText: q.questionText,
-      questionType: q.questionType as
-        | "SINGLE_CHOICE"
-        | "MULTIPLE_CHOICE"
-        | "TRUE_FALSE",
-      options: (q.options as { id: string; text: string; isCorrect: boolean }[]).map(
-        (o) => ({ id: o.id, text: o.text, isCorrect: false })
-      ),
-    })),
-  };
-
+  const { subject, day, module: quizModule, enrolled, previousAttempts, quiz } = page;
+  const quizData = quiz;
   return (
     <div className="space-y-8">
       {/* Breadcrumb */}
@@ -108,7 +54,7 @@ export default async function QuizPage({ params }: QuizPageProps) {
       </div>
 
       {/* Quiz Player */}
-      {(await isEnrolled(session.user.id, subject.id)) ? (
+      {enrolled ? (
         <QuizPlayer
           quiz={quizData}
           subjectSlug={subjectSlug}

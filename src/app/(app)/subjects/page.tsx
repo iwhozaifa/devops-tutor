@@ -1,30 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { currentUser } from "@/lib/current-user";
 import { Button } from "@/components/ui/button";
 import { EnrollButton } from "@/components/EnrollButton";
+import { listSubjects } from "@/services/catalogService";
 
 export const metadata: Metadata = { title: "Subjects" };
 
 export default async function SubjectsPage() {
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  const subjects = await db.subject.findMany({
-    where: { isPublished: true },
-    include: {
-      modules: {
-        include: {
-          _count: { select: { days: true } },
-        },
-      },
-      enrollments: userId ? { where: { userId } } : false,
-    },
-    orderBy: { sortOrder: "asc" },
-  });
-
+  const userId = (await currentUser())?.id;
+  const subjects = await listSubjects(userId);
   return (
     <div className="space-y-8">
       <div>
@@ -36,15 +22,7 @@ export default async function SubjectsPage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         {subjects.map((subject) => {
-          const moduleCount = subject.modules.length;
-          const dayCount = subject.modules.reduce(
-            (acc, m) => acc + m._count.days,
-            0
-          );
-          const enrollment =
-            "enrollments" in subject &&
-            Array.isArray(subject.enrollments) &&
-            subject.enrollments[0];
+          const { moduleCount, dayCount, enrolled: enrollment } = subject;
 
           return (
             <div

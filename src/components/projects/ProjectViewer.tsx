@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useGamification } from "@/components/gamification/GamificationProvider";
 import {
   CheckCircle2,
   Circle,
@@ -57,6 +59,9 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
   );
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const { showXpGain } = useGamification();
 
   const currentStep = steps[currentStepIndex];
   const isStepCompleted = currentStepIndex < completedSteps;
@@ -75,8 +80,14 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ stepCompleted: currentStepIndex }),
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setError(data.error ?? "Could not save this step. Please try again.");
+      } else {
+        setError(null);
+        if (data.xpAwarded > 0) showXpGain(data.xpAwarded);
+        // Refresh the server-rendered XP bar and level
+        router.refresh();
         const newCompleted = Math.max(completedSteps, currentStepIndex + 1);
         setCompletedSteps(newCompleted);
         if (data.projectComplete) {
@@ -86,7 +97,7 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
         }
       }
     } catch {
-      // silent fail
+      setError("You appear to be offline. Check your connection and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -113,7 +124,7 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
             rel="noopener noreferrer"
             className="text-sm text-primary underline hover:no-underline"
           >
-            View Repository
+            View starter repository
           </a>
         )}
       </div>
@@ -131,6 +142,8 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
             return (
               <button
                 key={i}
+                type="button"
+                aria-current={active ? "step" : undefined}
                 onClick={() => setCurrentStepIndex(i)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
@@ -185,6 +198,9 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
                 return (
                   <button
                     key={i}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={Boolean(checked)}
                     onClick={() => !isStepCompleted && toggleCheckpoint(currentStepIndex, i)}
                     className="flex w-full items-start gap-3 rounded-md p-2 text-left text-sm hover:bg-muted/50 transition-colors"
                     disabled={isStepCompleted}
@@ -202,6 +218,12 @@ export function ProjectViewer({ project, progress: initialProgress }: ProjectVie
               })}
             </div>
           </div>
+        )}
+
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
         )}
 
         {/* Complete Step button */}

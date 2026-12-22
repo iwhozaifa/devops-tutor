@@ -1,8 +1,4 @@
-interface Option {
-  id: string;
-  text: string;
-  isCorrect: boolean;
-}
+import { parseJsonColumn, questionOptionsSchema } from "./content-schemas";
 
 interface Question {
   id: string;
@@ -17,7 +13,7 @@ interface Answer {
 
 export function gradeAnswers(questions: Question[], answers: Answer[]) {
   const results = questions.map((question) => {
-    const options = question.options as Option[];
+    const options = parseJsonColumn(questionOptionsSchema, question.options, "question options");
     const correctOptionIds = options
       .filter((o) => o.isCorrect)
       .map((o) => o.id)

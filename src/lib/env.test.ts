@@ -42,16 +42,15 @@ describe("parseEnv mail settings", () => {
     expect(parseEnv(valid).MAIL_TRANSPORT).toBe("log");
   });
 
-  it("requires MAIL_FROM and AWS_REGION for SES", () => {
-    expect(() => parseEnv({ ...valid, MAIL_TRANSPORT: "ses" })).toThrow(/MAIL_FROM/);
-    expect(() => parseEnv({ ...valid, MAIL_TRANSPORT: "ses", MAIL_FROM: "no-reply@example.test" })).toThrow(/AWS_REGION/);
-    expect(
-      parseEnv({ ...valid, MAIL_TRANSPORT: "ses", MAIL_FROM: "no-reply@example.test", AWS_REGION: "eu-west-1" }).MAIL_TRANSPORT
-    ).toBe("ses");
+  it("accepts mailpit with a default inbox URL", () => {
+    const env = parseEnv({ ...valid, MAIL_TRANSPORT: "mailpit" });
+    expect(env.MAIL_TRANSPORT).toBe("mailpit");
+    expect(env.MAILPIT_URL).toBe("http://localhost:8025");
   });
 
   it("refuses the log transport in production, where it would log account links", () => {
     const prod = { ...valid, NODE_ENV: "production", AUTH_URL: "https://example.com" };
     expect(() => parseEnv(prod)).toThrow(/MAIL_TRANSPORT/);
+    expect(parseEnv({ ...prod, MAIL_TRANSPORT: "mailpit" }).MAIL_TRANSPORT).toBe("mailpit");
   });
 });

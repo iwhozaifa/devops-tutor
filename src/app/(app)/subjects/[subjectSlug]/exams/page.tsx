@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Clock, Trophy, FileQuestion, Target } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { requirePageUser } from "@/lib/current-user";
 import { Button } from "@/components/ui/button";
+import { listExams } from "@/services/catalogService";
 
 interface ExamsPageProps {
   params: Promise<{ subjectSlug: string }>;
@@ -11,40 +11,10 @@ interface ExamsPageProps {
 
 export default async function ExamsPage({ params }: ExamsPageProps) {
   const { subjectSlug } = await params;
-  const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const subject = await db.subject.findUnique({
-    where: { slug: subjectSlug, isPublished: true },
-    include: {
-      certifications: {
-        include: {
-          exams: {
-            include: {
-              attempts: {
-                where: { userId: session.user.id },
-                orderBy: { score: "desc" },
-                take: 1,
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!subject) notFound();
-
-  const allExams = subject.certifications.flatMap((cert) =>
-    cert.exams.map((exam) => ({
-      ...exam,
-      certificationTitle: cert.title,
-    }))
-  );
-
+  const user = await requirePageUser();
+  const page = await listExams(subjectSlug, user.id);
+  if (!page) notFound();
+  const { subject, exams: allExams } = page;
   return (
     <div className="space-y-8">
       {/* Breadcrumb */}

@@ -9,8 +9,8 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: ["src/lib/**/*.ts"],
-      exclude: ["src/lib/**/*.test.ts"],
+      include: ["src/lib/**/*.ts", "src/services/**/*.ts", "src/repositories/**/*.ts", "src/config/**/*.ts"],
+      exclude: ["**/*.test.ts", "src/services/__fakes__/**"],
       reporter: ["text-summary", "html", "json-summary"],
       // A floor, not a target: raise it as coverage grows, never lower it
       thresholds: { lines: 82, statements: 80, functions: 82, branches: 70 },
@@ -20,7 +20,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
-          include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "deploy/**/*.test.ts"],
+          include: ["src/**/*.test.ts"],
         },
       },
       {

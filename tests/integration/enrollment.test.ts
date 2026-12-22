@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { isEnrolled } from "@/lib/enrollment";
+import { repositories } from "@/repositories";
+
+const isEnrolled = repositories.progress.isEnrolled;
 import { POST as dayProgress } from "@/app/api/progress/day/route";
 import { POST as submitQuiz } from "@/app/api/quizzes/[quizId]/submit/route";
+import { POST as startExam } from "@/app/api/exams/[examId]/start/route";
 import { POST as submitExam } from "@/app/api/exams/[examId]/submit/route";
 import { POST as submitTask } from "@/app/api/tasks/[taskId]/submit/route";
 import { POST as projectProgress } from "@/app/api/projects/[projectId]/progress/route";
@@ -16,6 +19,7 @@ type Curriculum = Awaited<ReturnType<typeof createCurriculum>>;
 const progressCalls = (c: Curriculum) => [
   () => dayProgress(jsonRequest("/x", { dayId: c.day.id, status: "COMPLETED" })),
   () => submitQuiz(jsonRequest("/x", { answers: allCorrect(c.quiz.questions) }), params({ quizId: c.quiz.id })),
+  () => startExam(jsonRequest("/x", {}), params({ examId: c.exam.id })),
   () => submitExam(jsonRequest("/x", { answers: allCorrect(c.exam.questions) }), params({ examId: c.exam.id })),
   () => submitTask(jsonRequest("/x", { status: "COMPLETED" }), params({ taskId: c.task.id })),
   () => projectProgress(jsonRequest("/x", { stepCompleted: 0 }), params({ projectId: c.project.id })),

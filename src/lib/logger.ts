@@ -1,5 +1,5 @@
-// JSON-lines logger. stdout is collected by the Docker awslogs driver into
-// CloudWatch, where each line is queryable with Logs Insights.
+// JSON-lines logger: one JSON object per line on stdout, easy to grep or
+// pipe into any log tool.
 
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 } as const;
 type Level = keyof typeof LEVELS;

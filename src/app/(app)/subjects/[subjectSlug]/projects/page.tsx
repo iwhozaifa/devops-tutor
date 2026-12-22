@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { FolderOpen } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { currentUser } from "@/lib/current-user";
 import { ProjectCard } from "@/components/projects/ProjectCard";
+import { listProjects } from "@/services/catalogService";
 
 interface ProjectsPageProps {
   params: Promise<{ subjectSlug: string }>;
@@ -11,38 +11,9 @@ interface ProjectsPageProps {
 
 export default async function ProjectsPage({ params }: ProjectsPageProps) {
   const { subjectSlug } = await params;
-
-  const subject = await db.subject.findUnique({
-    where: { slug: subjectSlug, isPublished: true },
-  });
-
-  if (!subject) notFound();
-
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  const projects = await db.project.findMany({
-    where: { subjectId: subject.id },
-    orderBy: { createdAt: "asc" },
-  });
-
-  // Fetch user progress for all projects
-  const progressMap: Record<string, { currentStep: number; status: string }> = {};
-  if (userId && projects.length > 0) {
-    const progressRecords = await db.projectProgress.findMany({
-      where: {
-        userId,
-        projectId: { in: projects.map((p) => p.id) },
-      },
-    });
-    for (const p of progressRecords) {
-      progressMap[p.projectId] = {
-        currentStep: p.currentStep,
-        status: p.status,
-      };
-    }
-  }
-
+  const page = await listProjects(subjectSlug, (await currentUser())?.id);
+  if (!page) notFound();
+  const { subject, projects } = page;
   return (
     <div className="space-y-8">
       {/* Breadcrumb */}
@@ -71,21 +42,8 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
           {projects.map((project) => (
             <ProjectCard
               key={project.id}
-              project={{
-                ...project,
-                steps: (project.steps as Array<{
-                  stepNumber: number;
-                  title: string;
-                  description: string;
-                  checkpoints: string[];
-                }>) || [],
-              }}
-              progress={
-                progressMap[project.id] as {
-                  currentStep: number;
-                  status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
-                } | undefined
-              }
+              project={project}
+              progress={project.progress ?? undefined}
               subjectSlug={subjectSlug}
             />
           ))}

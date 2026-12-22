@@ -1,68 +1,18 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Trophy, Award } from "lucide-react";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { calculateLevel } from "@/lib/gamification";
+import { requirePageUser } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
+import { getLeaderboard } from "@/services/learnerService";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
 export default async function LeaderboardPage() {
-  const session = await auth();
-
-  if (!session?.user?.id) {
-    redirect("/login");
-  }
-
-  const currentUserId = session.user.id;
-
-  // Aggregate total XP per user, top 20
-  const xpByUser = await db.xpLedger.groupBy({
-    by: ["userId"],
-    _sum: { amount: true },
-    orderBy: { _sum: { amount: "desc" } },
-    take: 20,
-  });
-
-  const userIds = xpByUser.map((entry) => entry.userId);
-
-  // Fetch user details and badge counts in parallel
-  const [users, badgeCounts] = await Promise.all([
-    db.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, name: true, image: true },
-    }),
-    db.userBadge.groupBy({
-      by: ["userId"],
-      where: { userId: { in: userIds } },
-      _count: { id: true },
-    }),
-  ]);
-
-  const userMap = new Map(users.map((u) => [u.id, u]));
-  const badgeMap = new Map(
-    badgeCounts.map((b) => [b.userId, b._count.id])
-  );
-
-  const leaderboard = xpByUser.map((entry, index) => {
-    const user = userMap.get(entry.userId);
-    const totalXp = entry._sum.amount ?? 0;
-    return {
-      rank: index + 1,
-      userId: entry.userId,
-      name: user?.name ?? "Anonymous",
-      image: user?.image,
-      totalXp,
-      level: calculateLevel(totalXp),
-      badgeCount: badgeMap.get(entry.userId) ?? 0,
-    };
-  });
-
+  const currentUserId = (await requirePageUser()).id;
+  const leaderboard = await getLeaderboard();
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Trophy className="h-6 w-6 text-yellow-500" />
+        <Trophy className="h-6 w-6 text-yellow-500" aria-hidden="true" />
         <h1 className="text-2xl font-bold">Leaderboard</h1>
       </div>
 
@@ -70,19 +20,19 @@ export default async function LeaderboardPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50">
-              <th className="w-16 px-4 py-3 text-center font-medium text-muted-foreground">
+              <th scope="col" className="w-14 px-3 py-3 text-center font-medium text-muted-foreground sm:w-16 sm:px-4">
                 Rank
               </th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground">
+              <th scope="col" className="px-3 py-3 text-left font-medium text-muted-foreground sm:px-4">
                 Student
               </th>
-              <th className="px-4 py-3 text-center font-medium text-muted-foreground">
+              <th scope="col" className="hidden px-4 py-3 text-center font-medium text-muted-foreground sm:table-cell">
                 Level
               </th>
-              <th className="px-4 py-3 text-right font-medium text-muted-foreground">
-                Total XP
+              <th scope="col" className="px-3 py-3 text-right font-medium text-muted-foreground sm:px-4">
+                XP
               </th>
-              <th className="px-4 py-3 text-center font-medium text-muted-foreground">
+              <th scope="col" className="hidden px-4 py-3 text-center font-medium text-muted-foreground sm:table-cell">
                 Badges
               </th>
             </tr>
@@ -93,22 +43,20 @@ export default async function LeaderboardPage() {
               return (
                 <tr
                   key={entry.userId}
-                  className={cn(
-                    "border-b last:border-0 transition-colors",
-                    isCurrentUser && "bg-yellow-500/5"
-                  )}
+                  aria-current={isCurrentUser ? "true" : undefined}
+                  className={cn("border-b last:border-0", isCurrentUser && "bg-primary/5")}
                 >
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-3 py-3 text-center sm:px-4">
                     {entry.rank <= 3 ? (
                       <span
                         className={cn(
                           "inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold",
                           entry.rank === 1 &&
-                            "bg-yellow-500/20 text-yellow-500",
+                            "bg-yellow-500/20 text-yellow-800 dark:text-yellow-300",
                           entry.rank === 2 &&
-                            "bg-gray-400/20 text-gray-400",
+                            "bg-gray-400/20 text-gray-700 dark:text-gray-300",
                           entry.rank === 3 &&
-                            "bg-amber-700/20 text-amber-700"
+                            "bg-amber-700/20 text-amber-800 dark:text-amber-400"
                         )}
                       >
                         {entry.rank}
@@ -119,25 +67,25 @@ export default async function LeaderboardPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
+                  <td className="px-3 py-3 sm:px-4">
+                    <div className="flex min-w-0 items-center gap-3">
                       {entry.image ? (
                         // OAuth avatar from an arbitrary host; not worth proxying through the image optimizer
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={entry.image}
                           alt=""
-                          className="h-8 w-8 rounded-full"
+                          className="h-8 w-8 shrink-0 rounded-full"
                         />
                       ) : (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
+                        <div aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">
                           {entry.name.charAt(0).toUpperCase()}
                         </div>
                       )}
                       <span
                         className={cn(
-                          "font-medium",
-                          isCurrentUser && "text-yellow-500"
+                          "min-w-0 font-medium",
+                          isCurrentUser && "font-semibold"
                         )}
                       >
                         {entry.name}
@@ -149,15 +97,15 @@ export default async function LeaderboardPage() {
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-center font-semibold">
+                  <td className="hidden px-4 py-3 text-center font-semibold sm:table-cell">
                     {entry.level}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono text-sm">
+                  <td className="px-3 py-3 text-right font-mono text-sm tabular-nums sm:px-4">
                     {entry.totalXp.toLocaleString()}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="hidden px-4 py-3 text-center sm:table-cell">
                     <span className="inline-flex items-center gap-1 text-muted-foreground">
-                      <Award className="h-3 w-3" />
+                      <Award className="h-3 w-3" aria-hidden="true" />
                       {entry.badgeCount}
                     </span>
                   </td>

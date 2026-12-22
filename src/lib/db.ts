@@ -5,7 +5,6 @@ import { PrismaPg } from "@prisma/adapter-pg";
 // database; src/instrumentation.ts validates both at server start.
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL,
-  // Keep (instances x DB_POOL_MAX) under the RDS max_connections
   max: Number(process.env.DB_POOL_MAX) || 10,
 });
 

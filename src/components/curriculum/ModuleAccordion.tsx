@@ -45,6 +45,7 @@ export function ModuleAccordion({
     <div className="rounded-lg border bg-card">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="flex w-full items-center justify-between p-4 text-left"
       >

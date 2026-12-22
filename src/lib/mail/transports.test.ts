@@ -2,8 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { SendEmailCommand } from "@aws-sdk/client-sesv2";
-import { createTransport } from "./transports";
+import { createTransport, parseAddress } from "./transports";
 
 const message = {
   to: "learner@example.test",
@@ -13,34 +12,35 @@ const message = {
 };
 
 describe("mail transports", () => {
-  it("ses: sends one SendEmailCommand with sender, recipient and both bodies", async () => {
-    const send = vi.fn().mockResolvedValue({ MessageId: "1" });
-    const transport = createTransport({ kind: "ses", from: "DevOps Tutor <no-reply@example.test>", region: "eu-west-1", sesClient: { send } });
+  it("mailpit: posts one message to the send API with sender, recipient and both bodies", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ID: "1" }), { status: 200 }));
+    const transport = createTransport({ kind: "mailpit", from: "DevOps Tutor <no-reply@example.test>", url: "http://mailpit:8025", fetch });
 
     await transport.send(message);
 
-    expect(send).toHaveBeenCalledTimes(1);
-    const command = send.mock.calls[0][0];
-    expect(command).toBeInstanceOf(SendEmailCommand);
-    expect(command.input).toEqual({
-      FromEmailAddress: "DevOps Tutor <no-reply@example.test>",
-      Destination: { ToAddresses: ["learner@example.test"] },
-      Content: {
-        Simple: {
-          Subject: { Data: "Subject", Charset: "UTF-8" },
-          Body: {
-            Text: { Data: "Plain body", Charset: "UTF-8" },
-            Html: { Data: "<p>HTML body</p>", Charset: "UTF-8" },
-          },
-        },
-      },
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe("http://mailpit:8025/api/v1/send");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({
+      From: { Email: "no-reply@example.test", Name: "DevOps Tutor" },
+      To: [{ Email: "learner@example.test" }],
+      Subject: "Subject",
+      Text: "Plain body",
+      HTML: "<p>HTML body</p>",
     });
   });
 
-  it("ses: surfaces delivery failures to the caller", async () => {
-    const send = vi.fn().mockRejectedValue(new Error("MessageRejected"));
-    const transport = createTransport({ kind: "ses", from: "a@example.test", region: "eu-west-1", sesClient: { send } });
-    await expect(transport.send(message)).rejects.toThrow("MessageRejected");
+  it("mailpit: surfaces a rejected send to the caller", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("bad From", { status: 400 }));
+    const transport = createTransport({ kind: "mailpit", from: "a@example.test", url: "http://mailpit:8025", fetch });
+    await expect(transport.send(message)).rejects.toThrow(/400 bad From/);
+  });
+
+  it("parseAddress: handles bare and named addresses", () => {
+    expect(parseAddress("a@example.test")).toEqual({ Email: "a@example.test" });
+    expect(parseAddress("Tutor <a@example.test>")).toEqual({ Email: "a@example.test", Name: "Tutor" });
+    expect(parseAddress("<a@example.test>")).toEqual({ Email: "a@example.test" });
   });
 
   it("file: writes each message as JSON into the outbox directory", async () => {

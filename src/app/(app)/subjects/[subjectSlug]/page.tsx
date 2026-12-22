@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { ArrowRight, FileQuestion, FolderGit2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { currentUser } from "@/lib/current-user";
 import { EnrollButton } from "@/components/EnrollButton";
 import { ModuleAccordion } from "@/components/curriculum/ModuleAccordion";
+import { getSubjectOverview } from "@/services/catalogService";
 
 interface SubjectPageProps {
   params: Promise<{ subjectSlug: string }>;
@@ -10,41 +13,11 @@ interface SubjectPageProps {
 
 export default async function SubjectPage({ params }: SubjectPageProps) {
   const { subjectSlug } = await params;
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  const subject = await db.subject.findUnique({
-    where: { slug: subjectSlug, isPublished: true },
-    include: {
-      modules: {
-        include: {
-          days: {
-            include: {
-              progress: userId ? { where: { userId } } : false,
-            },
-            orderBy: { dayNumber: "asc" },
-          },
-        },
-        orderBy: { sortOrder: "asc" },
-      },
-      enrollments: userId ? { where: { userId } } : false,
-    },
-  });
-
+  const userId = (await currentUser())?.id;
+  const subject = await getSubjectOverview(subjectSlug, userId);
   if (!subject) notFound();
 
-  const isEnrolled =
-    "enrollments" in subject &&
-    Array.isArray(subject.enrollments) &&
-    subject.enrollments.length > 0;
-
-  const allDays = subject.modules.flatMap((m) => m.days);
-  const totalDays = allDays.length;
-  const completedDays = allDays.filter((d) => {
-    const p = "progress" in d && Array.isArray(d.progress) && d.progress[0];
-    return p && p.status === "COMPLETED";
-  }).length;
-
+  const { enrolled: isEnrolled, totalDays, completedDays } = subject;
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -67,7 +40,36 @@ export default async function SubjectPage({ params }: SubjectPageProps) {
         {!isEnrolled && userId && (
           <EnrollButton subjectId={subject.id} subjectSlug={subject.slug} />
         )}
+        {!userId && (
+          <Button asChild>
+            <Link href="/register">Sign up to enroll</Link>
+          </Button>
+        )}
       </div>
+
+      {/* Where to go next: one primary action, then the other parts of the subject */}
+      <nav aria-label="Subject sections" className="flex flex-wrap gap-2">
+        {isEnrolled && subject.nextDayNumber !== null && (
+          <Button asChild>
+            <Link href={`/subjects/${subject.slug}/curriculum/${subject.nextDayNumber}`}>
+              {completedDays === 0 ? "Start Day 1" : `Continue with Day ${subject.nextDayNumber}`}
+              <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
+        <Button variant="outline" asChild>
+          <Link href={`/subjects/${subject.slug}/projects`}>
+            <FolderGit2 className="mr-1 h-4 w-4" aria-hidden="true" />
+            Projects
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={`/subjects/${subject.slug}/exams`}>
+            <FileQuestion className="mr-1 h-4 w-4" aria-hidden="true" />
+            Practice exam
+          </Link>
+        </Button>
+      </nav>
 
       {/* Progress bar if enrolled */}
       {isEnrolled && totalDays > 0 && (
@@ -92,21 +94,7 @@ export default async function SubjectPage({ params }: SubjectPageProps) {
       {/* Modules */}
       <div className="space-y-3">
         {subject.modules.map((mod) => {
-          const days = mod.days.map((day) => {
-            const progress =
-              "progress" in day && Array.isArray(day.progress)
-                ? day.progress[0]
-                : null;
-            return {
-              dayNumber: day.dayNumber,
-              title: day.title,
-              status: (progress?.status ?? "NOT_STARTED") as
-                | "NOT_STARTED"
-                | "IN_PROGRESS"
-                | "COMPLETED",
-            };
-          });
-
+          const days = mod.days;
           return (
             <ModuleAccordion
               key={mod.id}

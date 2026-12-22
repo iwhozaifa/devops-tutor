@@ -49,39 +49,32 @@ export function ResourceList({ resources }: ResourceListProps) {
             href={resource.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50"
+            className="flex items-start gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted">
-              <Icon className="h-4 w-4 text-muted-foreground" />
+              <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="truncate font-medium">{resource.title}</span>
-                <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
-              </div>
-              <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+              {/* Titles wrap instead of truncating: on phones they were cut to one letter */}
+              <p className="font-medium leading-snug">
+                {resource.title}
+                <ExternalLink className="ml-1.5 inline h-3 w-3 align-baseline text-muted-foreground" aria-hidden="true" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <span>{config.label}</span>
                 {resource.source && (
                   <>
-                    <span>·</span>
+                    <span aria-hidden="true">·</span>
                     <span>{resource.source}</span>
                   </>
                 )}
+                {resource.duration && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-foreground">{resource.duration}</span>
+                )}
+                {!resource.isRequired && <span className="rounded-full border px-2 py-0.5">Optional</span>}
               </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              {resource.duration && (
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
-                  {resource.duration}
-                </span>
-              )}
-              {!resource.isRequired && (
-                <span className="rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground">
-                  Optional
-                </span>
-              )}
             </div>
           </a>
         );

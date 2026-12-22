@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
       ) : (
         <form action={formAction} className="space-y-4">
           {state?.error && (
-            <div className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <div role="alert" className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {state.error}
             </div>
           )}
@@ -39,7 +39,8 @@ export default function ForgotPasswordPage() {
             <label htmlFor="email" className="text-sm font-medium">
               Email
             </label>
-            <input id="email" name="email" type="email" required placeholder="you@example.com" className="flex h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <input id="email" name="email"
+            autoComplete="email" type="email" required placeholder="you@example.com" className="flex h-11 w-full rounded-lg border border-input bg-background px-3 text-base shadow-sm sm:h-9 sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </div>
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? "Sending..." : "Send reset link"}

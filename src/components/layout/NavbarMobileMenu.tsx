@@ -22,6 +22,7 @@ export function NavbarMobileMenu({ isLoggedIn }: NavbarMobileMenuProps) {
         onClick={() => setOpenOn(open ? null : pathname)}
         className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent"
         aria-label="Toggle menu"
+        aria-expanded={open}
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>

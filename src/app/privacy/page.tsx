@@ -38,7 +38,7 @@ export default function PrivacyPage() {
 
       <h2>Who processes it</h2>
       <ul>
-        <li>Amazon Web Services hosts the application and database and sends our emails (Amazon SES).</li>
+        <li>The application, database and email inbox run on the project team&apos;s own machine; no third-party host is used.</li>
         <li>GitHub, only if you choose to sign in with GitHub.</li>
       </ul>
 

@@ -34,6 +34,7 @@ model User {
   dayProgress     DayProgress[]
   quizAttempts    QuizAttempt[]
   examAttempts    ExamAttempt[]
+  examSessions    ExamSession[]
   taskSubmissions TaskSubmission[]
   projectProgress ProjectProgress[]
   xpLedger        XpLedger[]
@@ -221,6 +222,19 @@ model Exam {
   certification Certification  @relation(fields: [certificationId], references: [id], onDelete: Cascade)
   questions     ExamQuestion[]
   attempts      ExamAttempt[]
+  sessions      ExamSession[]
+}
+
+/// The exam a learner has started and not yet submitted: the server's clock for the time limit
+model ExamSession {
+  userId    String
+  examId    String
+  startedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([userId, examId])
 }
 
 model ExamQuestion {

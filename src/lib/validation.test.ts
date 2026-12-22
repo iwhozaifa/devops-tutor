@@ -1,24 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   dayProgressSchema,
-  examSubmitSchema,
-  quizSubmitSchema,
+  submitAnswersSchema,
   registerSchema,
   taskSubmitSchema,
 } from "./validation";
 
 describe("request schemas", () => {
   it("rejects non-array selectedOptionIds (previously crashed with 500)", () => {
-    const r = quizSubmitSchema.safeParse({
+    const r = submitAnswersSchema.safeParse({
       answers: [{ questionId: "q1", selectedOptionIds: "a" }],
     });
     expect(r.success).toBe(false);
   });
 
-  it("rejects non-numeric and negative timeSpent", () => {
-    expect(examSubmitSchema.safeParse({ answers: [], timeSpent: "x" }).success).toBe(false);
-    expect(examSubmitSchema.safeParse({ answers: [], timeSpent: -5 }).success).toBe(false);
-    expect(examSubmitSchema.parse({ answers: [] }).timeSpent).toBe(0);
+  it("ignores a client-sent timeSpent: exam time is measured by the server", () => {
+    expect(submitAnswersSchema.parse({ answers: [], timeSpent: 5 })).toEqual({ answers: [] });
   });
 
   it("rejects unknown day status", () => {

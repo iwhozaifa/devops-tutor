@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
 import { recordAdminAction } from "@/lib/audit";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { searchUsers } from "@/services/adminService";
 
 export const metadata: Metadata = { title: "Users · Admin" };
 
@@ -28,45 +28,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
     metadata: { query, page },
   });
 
-  const where = query
-    ? {
-        OR: [
-          { name: { contains: query, mode: "insensitive" as const } },
-          { email: { contains: query, mode: "insensitive" as const } },
-        ],
-      }
-    : {};
-
-  const [users, total] = await Promise.all([
-    db.user.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        createdAt: true,
-        _count: {
-          select: { enrollments: true },
-        },
-        streak: {
-          select: { currentStreak: true },
-        },
-      },
-    }),
-    db.user.count({ where }),
-  ]);
-
-  const xpTotals = await db.xpLedger.groupBy({
-    by: ["userId"],
-    where: { userId: { in: users.map((u) => u.id) } },
-    _sum: { amount: true },
-  });
-  const xpByUser = new Map(xpTotals.map((x) => [x.userId, x._sum.amount ?? 0]));
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const { users, total, totalPages } = await searchUsers(query, page, PAGE_SIZE);
 
   function buildUrl(p: number, q: string) {
     const sp = new URLSearchParams();
@@ -75,7 +37,6 @@ export default async function AdminUsersPage({ searchParams }: Props) {
     const qs = sp.toString();
     return `/admin/users${qs ? `?${qs}` : ""}`;
   }
-
   return (
     <div className="space-y-6">
       <div>
@@ -125,7 +86,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
           </thead>
           <tbody>
             {users.map((user) => {
-              const totalXp = xpByUser.get(user.id) ?? 0;
+              const { totalXp } = user;
               return (
                 <tr
                   key={user.id}
